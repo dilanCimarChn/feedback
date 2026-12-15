@@ -6,8 +6,10 @@ Agente para configurar campañas TSCP, comparar referentes y preparar una guía 
 
 - **Marca:** propone colores, tipografías, tono e instrucciones a partir de ejemplos, una descripción o un manual PDF. El perfil queda editable y se puede exportar o importar como JSON.
 - **Revisión:** analiza copy e imágenes frente al perfil de marca y devuelve un puntaje y observaciones por severidad. Admite un post, un carrusel de hasta ocho láminas o una portada de Reel.
-- **Campaña y diagnóstico:** objetivo para voluntarios o empresas, inicio, duración y canales. Reutiliza la marca y permite ajustar misión, vocabulario y lenguaje por plataforma dentro de opciones desplegables.
+- **Campaña y diagnóstico:** objetivo para ONGs, voluntarios o empresas, inicio, duración y canales. Reutiliza la marca y permite ajustar misión, vocabulario y lenguaje por plataforma dentro de opciones desplegables.
 - **Referentes:** localiza los perfiles iniciales mediante enlaces contrastados en sitios oficiales y propone alternativas identificadas. Separa perfiles y métricas. Las APIs disponibles aportan referencias temáticas para las sugerencias, conservando origen y límites ante fallos parciales.
+- **Tendencias sin claves:** lee publicaciones públicas de organizaciones comparables (Bluesky, YouTube, blogs) y medios del sector, y ordena los temas por presencia, respuesta y afinidad.
+- **Cronograma:** asigna día, hora, pilar, etapa, segmento, CTA, formato y enlace UTM según el flujo de marketing. Mueve las salidas que caen en feriado y se descarga en CSV o `.ics`.
 - **Guía orientativa:** comparación de contenido y CTA, segmentos, mensaje estratégico y variantes, fechas y estructuras sugeridas. Incluye ejemplos de copy, hashtags e ideas por canal para revisar con marketing. Se descarga en JSON o Markdown.
 - **Conexiones y APIs:** consulta las variables presentes y faltantes del backend utilizado, con enlaces a la documentación. No devuelve credenciales ni confunde configuración con acceso comprobado.
 - **Fuentes y tendencias:** conserva enlaces, fechas y límites de las fuentes disponibles. La cobertura depende de permisos y disponibilidad de cada proveedor.
