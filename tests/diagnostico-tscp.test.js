@@ -299,3 +299,17 @@ test('endpoint exige autenticación, valida configuración y mantiene fuentes fa
     for (const [k, v] of Object.entries(previas)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
+
+test('un formato incorrecto se reintenta una sola vez; la cuota no se reintenta', async () => {
+  const observar = async () => { throw new Error('sin red'); }, investigar = observar;
+  const ejecutar = async gemini => { let llamadas = 0; const d = await crearDiagnosticoTscp({ configuracion: configuracion({ redes: ['Instagram'] }), referentes: [] }, { env: {}, ahora, observar, investigar, gemini: async () => gemini(++llamadas) }); return [d, llamadas]; };
+  const [recuperado, dos] = await ejecutar(n => n === 1 ? guia(['Facebook']) : guia());
+  assert.equal(dos, 2);
+  assert.equal(recuperado.estadoGuia, 'Propuesta para revisión');
+  assert.equal(recuperado.tendencias.estados[0].estado, 'No disponible');
+  const [fallido, maximo] = await ejecutar(() => guia(['Facebook']));
+  assert.equal(maximo, 2);
+  assert.equal(fallido.falloGuia.codigo, 'formato');
+  const [, una] = await ejecutar(() => { throw Object.assign(new Error('cuota'), { status: 429 }); });
+  assert.equal(una, 1);
+});

@@ -316,9 +316,20 @@ Escribe conciso: una frase breve por campo, salvo el copy. Una entrada de benchm
 En temas propone entre 8 y 12 ideas para el cronograma, repartidas entre los pilares ${PILARES_IA.join(', ')}, a partir de lo que publican las organizaciones comparables (fuentes tendencia:... o apoyo:...). Cada tema adapta ese asunto a lo que ofrece TSCP, cita la fuente que lo inspira y lleva un mensaje de una frase con el beneficio para el público. El tema es un título publicable con un ángulo concreto: una pregunta, una lista, un error común, una comparación o un paso a paso. Válidos: «5 datos que debes tener listos antes de pedir transporte», «¿Donación útil o problema de almacén? Cómo distinguirlas». No válidos por genéricos: «Optimización de suministros», «Alianzas que transforman», ni el nombre de una categoría entre corchetes. La misma regla se aplica al tema de cada sugerencia. Qué ofrece TSCP: ${TSCP.oferta} No afirmes resultados, gratuidad, costos, garantías, verificación, trazabilidad, inventario ni experiencias de ONGs con TSCP. No uses tragedias, víctimas ni crisis con nombre propio como gancho, no pidas donaciones y no atribuyas a TSCP lo que hacen otras organizaciones.
 Devuelve SOLO JSON con esta estructura: {"temas":[{"pilar":"pilar exacto","tema":"título corto","mensaje":"una frase","fuentes":["tendencia:1"]}],"benchmark":[{"referenteId":null,"canal":"canal seleccionado","fuentes":[],"cta":"criterio de CTA","tipoContenido":"observación o hipótesis","recomendacion":"qué considerar y por qué","limite":"límite de la muestra"}],"segmentos":[{"segmento":"nombre","necesidad":"necesidad a validar","objetivo":"acción buscada","canal":"canal seleccionado","tono":"tono"}],"mensaje":{"central":"mensaje estratégico","apoyos":[{"texto":"apoyo a validar","fuentes":[]}],"variantes":[{"segmento":"nombre exacto de un segmento","mensaje":"enfoque"}]},"sugerencias":[{"canal":"canal seleccionado","tema":"tema","idea":"qué mostrar","formato":"formato propio del canal","gancho":"apertura sugerida","copy":"borrador orientativo con CTA","hashtags":["#TSCP","#Colaboracion","#ImpactoSocial"],"cta":"acción propuesta","estructura":["paso 1","paso 2"],"fuentes":["brief:objetivo"]}]}. referenteId debe ser un ID seleccionado o el valor JSON null, nunca la cadena "null". mensaje.apoyos debe tener exactamente tres entradas. Cada canal seleccionado debe tener todos sus apartados.
 DATOS:\n${JSON.stringify(contexto)}`;
+  const solicitar = async tiempoRespuestaMs => {
+    const bruto = await gemini(apiKey, [{ text: prompt }], { tiempoRespuestaMs, pensamientoRapido: true });
+    return { ...validarGuiaDiagnostico(bruto, fuentes, configuracion.redes, referentes), temas: validarTemas(bruto?.temas, fuentes) };
+  };
+  const comienzo = Date.now();
   try {
-    const bruto = await gemini(apiKey, [{ text: prompt }], { tiempoRespuestaMs: 32000, pensamientoRapido: true });
-    return { ...base, ...validarGuiaDiagnostico(bruto, fuentes, configuracion.redes, referentes), temas: validarTemas(bruto?.temas, fuentes), estadoGuia: 'Propuesta para revisión' };
+    let guia;
+    try { guia = await solicitar(32000); }
+    catch (error) {
+      // Una respuesta rápida con formato incorrecto admite un solo reintento dentro del límite de 60 segundos.
+      if (falloGuia(error).codigo !== 'formato' || Date.now() - comienzo > 18000) throw error;
+      guia = await solicitar(22000);
+    }
+    return { ...base, ...guia, estadoGuia: 'Propuesta para revisión' };
   } catch (error) {
     const fallo = falloGuia(error);
     return { ...base, benchmark: [], segmentos: [], sugerencias: [], temas: [], mensaje: null, estadoGuia: 'Pendiente', falloGuia: fallo, pendientes: [...pendientes, fallo.causa, 'Las observaciones del diagnóstico se conservan para revisión y un nuevo intento.'] };
