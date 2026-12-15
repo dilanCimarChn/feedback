@@ -108,3 +108,54 @@ export function leerBluesky(datos, cuenta) {
     hashtags: (p.record?.facets || []).flatMap(f => f.features || []).map(f => f.tag).filter(t => typeof t === 'string' && /^[\p{L}\p{N}_]{2,60}$/u.test(t)).map(t => `#${t}`),
   })).filter(x => x.texto && x.fecha);
 }
+
+// Cada pieza se compara con el promedio de su propia cuenta: UNICEF no desplaza a TechSoup por tamaño.
+function conIndice(items, medida) {
+  const media = promedio(items.map(x => x[medida]).filter(Number.isFinite));
+  return items.map(x => ({ ...x, indice: Number.isFinite(x[medida]) && media > 0 && items.length >= 4 ? Math.min(4, (x[medida] + 1) / (media + 1)) : null }));
+}
+
+export function momentoLocal(fecha, zona) {
+  const partes = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zona, weekday: 'short', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(fecha)).map(p => [p.type, p.value]));
+  return { dia: DIAS_SEMANA[partes.weekday], hora: Number(partes.hour) };
+}
+
+function agrupar(items, clave) {
+  const grupos = new Map();
+  for (const item of items) for (const k of [clave(item)].flat()) { if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(item); }
+  return [...grupos].map(([valor, filas]) => {
+    const indices = filas.map(f => f.indice).filter(Number.isFinite);
+    return { valor, publicaciones: filas.length, indice: indices.length ? redondear(promedio(indices)) : null };
+  });
+}
+
+export function analizarTendencias(items, { zona = 'America/New_York', ahora = new Date(), interes = {} } = {}) {
+  const t = ahora.getTime();
+  const recientes = items.filter(x => Date.parse(x.fecha) <= t && Date.parse(x.fecha) >= t - VENTANA * DIA);
+  const temas = TEMAS_SECTOR.map(tema => {
+    const suyos = recientes.filter(x => tema.patron.test(x.texto));
+    const mes = suyos.filter(x => Date.parse(x.fecha) >= t - 30 * DIA);
+    const indices = suyos.map(x => x.indice).filter(Number.isFinite);
+    const indice = indices.length >= 3 ? redondear(promedio(indices)) : null;
+    const organizaciones = [...new Set(mes.map(x => x.organizacion))];
+    const variacionInteres = interes[tema.id] ?? null;
+    // Cobertura entre organizaciones, respuesta relativa y variación de interés, ponderadas por afinidad; un tema sin menciones recientes no es tendencia.
+    const puntuacion = mes.length ? redondear(tema.afinidad * (organizaciones.length * 2 + Math.min(mes.length, 20) / 4 + (indice ?? 1) * 3 + Math.max(-1, Math.min(1, (variacionInteres ?? 0) / 25)))) : 0;
+    const ejemplos = mes.filter(x => !SENSIBLE.test(x.texto)).sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0) || b.fecha.localeCompare(a.fecha))
+      .filter((x, i, l) => l.findIndex(y => y.organizacion === x.organizacion) === i).slice(0, 3)
+      .map(({ texto, url, fecha, organizacion, red, indice }) => ({ texto, url, fecha, organizacion, red, indice: indice === null ? null : redondear(indice) }));
+    return { id: tema.id, nombre: tema.nombre, menciones30d: mes.length, organizaciones, indice, variacionInteres, puntuacion, ejemplos };
+  }).filter(x => x.menciones30d).sort((a, b) => b.puntuacion - a.puntuacion);
+  const conHora = recientes.filter(x => x.red === 'Bluesky' && Number.isFinite(x.indice)).map(x => ({ ...x, ...momentoLocal(x.fecha, zona) }));
+  const hashtags = new Map();
+  for (const x of recientes) for (const h of new Set(x.hashtags || [])) {
+    const clave = h.toLowerCase(), previo = hashtags.get(clave) || { hashtag: h, usos: 0, organizaciones: new Set() };
+    previo.usos++; previo.organizaciones.add(x.organizacion); hashtags.set(clave, previo);
+  }
+  return {
+    publicacionesAnalizadas: recientes.length, ventanaDias: VENTANA, zona, temas,
+    formatos: agrupar(recientes.filter(x => x.formato), x => x.formato).map(({ valor, ...r }) => ({ formato: valor, ...r })).filter(x => x.publicaciones >= 5).sort((a, b) => (b.indice ?? 0) - (a.indice ?? 0)),
+    hashtags: [...hashtags.values()].map(h => ({ ...h, organizaciones: [...h.organizaciones] })).sort((a, b) => b.organizaciones.length - a.organizaciones.length || b.usos - a.usos).slice(0, 12),
+    actividad: { muestra: conHora.length, dias: agrupar(conHora, x => x.dia).map(({ valor, ...r }) => ({ dia: valor, ...r })).sort((a, b) => a.dia - b.dia), horas: agrupar(conHora, x => x.hora).map(({ valor, ...r }) => ({ hora: valor, ...r })).sort((a, b) => a.hora - b.hora) },
+  };
+}
