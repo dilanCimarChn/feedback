@@ -7,6 +7,7 @@ import ConexionesApis from './ConexionesApis';
 import SugerenciasTscp from './SugerenciasTscp';
 import FrecuenciaTscp from './FrecuenciaTscp';
 import ApoyoTscp from './ApoyoTscp';
+import TendenciasTscp from './TendenciasTscp';
 import { REDES_TSCP, OBJETIVOS_TSCP, crearConfiguracionTscp, validarConfiguracionTscp, crearReferentesTscp, crearGuiaTscp, exportarGuiaTscp } from '../lib/agente-tscp';
 import './agente-tscp.css';
 
@@ -292,6 +293,7 @@ export default function AgenteTscp({ perfil = {}, comportamiento = {}, contexto,
         <small>{canal.referentesIdentificados ?? canal.referentesSeleccionados ?? (canal.referentes || []).filter(ref => ref.url).length}/3 perfiles localizados · {canal.candidatos ?? (canal.referentes || []).length} candidatos</small>
         <small>{referentesConMetricas(canal)} perfiles con métricas disponibles. {texto(canal.detalle || canal.limite, 'Los enlaces localizados y las métricas leídas se comprueban por separado.')}</small>
       </p>)}</div>
+      <TendenciasTscp tendencias={diagnostico.tendencias} />
       <ApoyoTscp apoyo={diagnostico.apoyo} />
       <Tabla titulo="Referentes y métricas disponibles">
         <thead><tr><th scope="col">Canal y referente</th><th scope="col">Seguidores</th><th scope="col">Publicaciones / semana</th><th scope="col">Reacciones medias</th><th scope="col">Estado y fuentes</th></tr></thead>
