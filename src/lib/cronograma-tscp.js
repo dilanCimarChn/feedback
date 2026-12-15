@@ -131,3 +131,38 @@ export function cronogramaCsv(guia) {
     ['Semana', 'fechaEstimada'], ['Hora', 'hora'], ['Hora alternativa', 'horaAlternativa'], ['Zona horaria', 'zona'], ['Pilar', 'pilar'], ['Idea', 'idea'], ['Enlace UTM', 'url'], ['Por qué esta hora', 'motivoHorario'], ['Avisos', 'avisos']];
   return '\uFEFF' + [columnas.map(([nombre]) => celda(nombre)).join(','), ...guia.publicaciones.map(p => columnas.map(([, campo]) => celda(p[campo])).join(','))].join('\r\n');
 }
+
+// Pasa la hora local de la audiencia a UTC para que cada calendario la muestre en su propia zona.
+export function horaUtc(fecha, hora, zona) {
+  const objetivo = Date.parse(`${fecha}T${hora}:00Z`);
+  const formato = new Intl.DateTimeFormat('en-US', { timeZone: zona, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const desfase = t => {
+    const p = Object.fromEntries(formato.formatToParts(new Date(t)).map(x => [x.type, x.value]));
+    return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - t;
+  };
+  return new Date(objetivo - desfase(objetivo - desfase(objetivo)));
+}
+
+// RFC 5545: líneas de hasta 75 octetos, sin partir caracteres.
+function plegar(linea) {
+  const codificador = new TextEncoder();
+  let salida = '', bytes = 0;
+  for (const c of linea) {
+    const n = codificador.encode(c).length;
+    if (bytes + n > 74) { salida += '\r\n '; bytes = 1; }
+    salida += c; bytes += n;
+  }
+  return salida;
+}
+
+export function cronogramaIcs(guia, ahora = new Date()) {
+  const sello = d => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const texto = v => String(v ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  const eventos = guia.publicaciones.flatMap(p => {
+    const desde = horaUtc(p.fecha, p.hora, p.zona);
+    const detalle = [p.mensaje, `Propósito: ${p.proposito}`, `Público: ${p.segmento}`, `CTA: ${p.cta}`, `Enlace: ${p.url}`, ...p.avisos].join('\n');
+    return ['BEGIN:VEVENT', `UID:${p.id}@agente-tscp`, `DTSTAMP:${sello(ahora)}`, `DTSTART:${sello(desde)}`, `DTEND:${sello(new Date(desde.getTime() + 1800000))}`,
+      `SUMMARY:${texto(`${p.red} · ${p.formato} · ${p.tema}`)}`, `DESCRIPTION:${texto(detalle)}`, 'END:VEVENT'];
+  });
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Agente TSCP//Cronograma//ES', 'CALSCALE:GREGORIAN', ...eventos, 'END:VCALENDAR', ''].map(plegar).join('\r\n');
+}
