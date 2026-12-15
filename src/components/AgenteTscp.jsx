@@ -8,6 +8,7 @@ import SugerenciasTscp from './SugerenciasTscp';
 import FrecuenciaTscp from './FrecuenciaTscp';
 import ApoyoTscp from './ApoyoTscp';
 import TendenciasTscp from './TendenciasTscp';
+import CalendarioTscp from './CalendarioTscp';
 import { REDES_TSCP, OBJETIVOS_TSCP, crearConfiguracionTscp, validarConfiguracionTscp, crearReferentesTscp, crearGuiaTscp, exportarGuiaTscp } from '../lib/agente-tscp';
 import './agente-tscp.css';
 
@@ -118,7 +119,6 @@ export default function AgenteTscp({ perfil = {}, comportamiento = {}, contexto,
   const [error, setError] = useState('');
   const [avisoManual, setAvisoManual] = useState('');
   const [avisoGuardado, setAvisoGuardado] = useState('');
-  const [limiteGuia, setLimiteGuia] = useState(12);
   const resultadoRef = useRef(null);
   const enCurso = useRef(false);
   const perfilAnterior = useRef(perfil);
@@ -196,7 +196,6 @@ export default function AgenteTscp({ perfil = {}, comportamiento = {}, contexto,
       }
       setDiagnostico(respuesta);
       setContextoDiagnostico(snapshot);
-      setLimiteGuia(12);
       requestAnimationFrame(() => resultadoRef.current?.focus());
     } catch (fallo) { setError(fallo.message || 'No se pudo preparar el diagnóstico.'); }
     finally { enCurso.current = false; setOcupado(false); }
@@ -280,11 +279,11 @@ export default function AgenteTscp({ perfil = {}, comportamiento = {}, contexto,
     </form>
 
     {(error || avisoGuardado) && <p className="tscp-error" role="alert">{error || avisoGuardado}</p>}
-    {ocupado && <p className="tscp-estado" role="status">Buscando perfiles y referencias con las fuentes disponibles para apoyar las sugerencias.</p>}
+    {ocupado && <p className="tscp-estado" role="status">Reuniendo tendencias del sector y preparando el cronograma. Puede tardar hasta un minuto.</p>}
 
     {diagnostico && <section className="panel-card tscp-panel tscp-resultados" ref={resultadoRef} tabIndex={-1} aria-label="Resultado del diagnóstico">
       <div className="tscp-cabecera-resultados"><div><h3>Paso 1 · Diagnóstico de la campaña</h3><p className="tscp-ayuda">{fechaConsulta(diagnostico.consultado)} · {contextoDiagnostico?.configuracion.inicio}{guia?.fin && ` → ${guia.fin}`}</p><p className="tscp-ayuda"><strong>Guía estratégica:</strong> {texto(diagnostico.estadoGuia, 'Pendiente de validación')}</p></div><div className="tscp-acciones"><button type="button" className="btn-secundario" disabled={!guia} onClick={() => exportar('json')}>Descargar diagnóstico JSON</button><button type="button" className="btn-secundario" disabled={!guia} onClick={() => exportar('markdown')}>Descargar guía Markdown</button></div></div>
-      {diagnostico.estadoGuia === 'Pendiente' && <p className="tscp-aviso" role="status">La guía estratégica está pendiente. {diagnostico.falloGuia?.causa || 'Puedes revisar los datos y volver a intentarlo.'} Se conservan las observaciones disponibles. El cronograma inferior es solo una estructura editorial inicial.</p>}
+      {diagnostico.estadoGuia === 'Pendiente' && <p className="tscp-aviso" role="status">La guía estratégica está pendiente. {diagnostico.falloGuia?.causa || 'Puedes revisar los datos y volver a intentarlo.'} Se conservan las observaciones disponibles. El cronograma usa los temas del flujo de marketing, sin las ideas de la IA.</p>}
       {!guia && <p className="tscp-aviso" role="status">No se pudo recuperar una configuración válida para esta guía. Revisa la campaña y prepara nuevamente el diagnóstico.</p>}
       {cambiado && <p className="tscp-aviso" role="status">La configuración cambió. Este diagnóstico y sus descargas conservan los datos de la consulta anterior; vuelve a prepararlo para aplicar los cambios.</p>}
       <div className="tscp-estados">{diagnostico.canales.map(canal => <p key={canal.canal}>
@@ -315,7 +314,7 @@ export default function AgenteTscp({ perfil = {}, comportamiento = {}, contexto,
 
       {guia && <SugerenciasTscp sugerencias={guia.sugerencias} catalogo={diagnostico.fuentes} />}
 
-      {guia && <section className="tscp-guia" aria-label="Guía orientativa para Marketing"><h3>Guía orientativa para Marketing</h3><p>{guia.estado || 'Propuesta por confirmar con Marketing'}. Este cronograma plantea objetivos, formatos y estructuras; las piezas finales quedan pendientes de producción y aprobación.</p><FrecuenciaTscp guia={guia} /><Tabla titulo={`Cronograma orientativo · ${(guia.publicaciones || []).length} salidas`} id="tscp-cronograma"><thead><tr><th scope="col">Fecha</th><th scope="col">Objetivo</th><th scope="col">Canal y formato</th><th scope="col">Tema y estructura</th><th scope="col">Segmento y CTA propuesto</th></tr></thead><tbody>{(guia.publicaciones || []).slice(0, limiteGuia).map((fila, indice) => <tr key={fila.id || `${fila.fecha}-${fila.red}-${indice}`}><th scope="row"><time dateTime={fila.fecha}>{fila.fecha}</time></th><td>{texto(fila.objetivo)}<span className="tscp-subtexto">{texto(fila.proposito)}</span></td><td>{fila.red}<span className="tscp-subtexto">{fila.formato}</span></td><td><strong>{texto(fila.tema)}</strong><details className="tscp-alcance"><summary>Ver estructura de trabajo</summary><Lista valores={fila.estructura} />{fila.sugerenciaId && <p><a href={`#${fila.sugerenciaId}`} onClick={() => { const ejemplo = document.getElementById(fila.sugerenciaId); if (ejemplo) ejemplo.open = true; }}>Ver ejemplo de copy y hashtags</a></p>}</details></td><td>{texto(fila.segmento)}<span className="tscp-subtexto">{texto(fila.cta)}</span></td></tr>)}</tbody></Tabla>{(guia.publicaciones || []).length > limiteGuia && <div className="tscp-acciones"><p className="tscp-ayuda">Mostrando {limiteGuia} de {guia.publicaciones.length}. Las descargas incluyen todo el período.</p><button type="button" className="btn-secundario" aria-controls="tscp-cronograma" onClick={() => setLimiteGuia(actual => actual + 12)}>Mostrar otras 12 salidas</button></div>}
+      {guia && <section className="tscp-guia" aria-label="Guía orientativa para Marketing"><h3>Guía orientativa para Marketing</h3><p>{guia.estado || 'Propuesta por confirmar con Marketing'}. El cronograma define tema, mensaje, día y hora de cada salida; las piezas finales quedan pendientes de producción y aprobación.</p><FrecuenciaTscp guia={guia} /><CalendarioTscp key={diagnostico.consultado} guia={guia} catalogo={diagnostico.fuentes} />
         {guia.emails?.length > 0 && <details className="tscp-detalle"><summary>Email de apoyo · estructura por contacto</summary><p className="tscp-ayuda">Días relativos al primer contacto. Confirmar lista, responsable, condiciones y baja antes de redactar o enviar.</p><Tabla titulo="Estructura orientativa de seguimiento por email"><thead><tr><th scope="col">Día</th><th scope="col">Objetivo</th><th scope="col">Condición</th><th scope="col">Estructura</th></tr></thead><tbody>{guia.emails.map((email, indice) => <tr key={`${email.dia}-${indice}`}><th scope="row">{email.dia}</th><td>{texto(email.objetivo)}</td><td>{texto(email.condicion)}</td><td><Lista valores={email.estructura} /></td></tr>)}</tbody></Tabla></details>}
         <h4>Pendientes del paso 2 · Marketing</h4><Lista valores={guia.pendientesPaso2} />
       </section>}
