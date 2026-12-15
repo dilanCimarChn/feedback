@@ -4,6 +4,26 @@ El radar de **Fuentes y tendencias** reúne referencias públicas para orientar 
 
 Se puede generar una campaña sin conectar cuentas sociales. Google Trends RSS y GDELT no necesitan tokens sociales en esta implementación, pero dependen de disponibilidad externa. Gemini, las APIs y el alojamiento tienen sus propias cuotas y condiciones.
 
+## Tendencias abiertas del cronograma
+
+La pantalla **Campaña y diagnóstico** usa fuentes públicas que no exigen clave, OAuth ni aprobación. El código está en `api/_lib/tendencias-abiertas.js`; la lista `FUENTES_ABIERTAS` se puede ampliar con otra cuenta, canal o feed.
+
+| Fuente | Qué se lee | Para qué se usa |
+| --- | --- | --- |
+| Bluesky (API pública) | Hasta 100 publicaciones de 7 organizaciones, con hora, formato e interacciones | Temas, formatos y contraste de días y horas |
+| YouTube (RSS por canal) | Últimos 15 videos de 7 organizaciones, con vistas | Temas |
+| Blogs (RSS) | Good360, TechSoup y Direct Relief | Temas |
+| Medios (RSS) | NonProfit PRO, Nonprofit Quarterly, Supply Chain Dive y ReliefWeb | Temas |
+| Wikipedia (Wikimedia) | Lecturas de 11 artículos: 28 días frente a los 28 anteriores | Variación de interés por tema |
+| Nager.Date | Feriados nacionales del país | Mover salidas |
+
+- **Índice de respuesta:** interacciones de cada pieza frente al promedio de su propia cuenta; 1 es lo normal. Permite comparar cuentas de distinto tamaño.
+- **Orden de los temas:** organizaciones que lo tratan, menciones, respuesta e interés, ponderado por una afinidad con TSCP definida en `TEMAS_SECTOR`. La afinidad es un criterio editorial que Marketing puede cambiar.
+- **Días y horas:** las ventanas vienen de [Sprout Social 2026](https://sproutsocial.com/insights/best-times-to-post-on-social-media/), con datos de ONGs para Instagram, LinkedIn y Facebook, y generales para TikTok. Están copiadas en `src/lib/horarios-tscp.js` con fecha de consulta y hay que revisarlas cada año. Bluesky solo ajusta la hora dentro de la ventana y con al menos ocho publicaciones.
+- **Límite principal:** ninguna de estas fuentes mide Instagram, LinkedIn, Facebook ni TikTok de los competidores. Esas redes no ofrecen acceso abierto a cuentas ajenas.
+
+Una fuente caída no detiene las demás y queda indicada en «Fuentes consultadas y alcance». Los resultados se guardan en memoria 30 minutos.
+
 ## Fuentes del radar
 
 | Fuente | Lectura implementada | Alcance y límites |
