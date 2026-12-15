@@ -42,11 +42,14 @@ test('el cronograma respeta fechas y canales elegidos sin producir textos finale
   assert.deepEqual(guia.emails.map(e => e.dia), [0, 3, 7, 13, 20]);
   assert.equal(new Set(guia.publicaciones.map(p => p.fecha)).size, 3);
   assert.deepEqual(guia.frecuencia, { LinkedIn: 2, Instagram: 3, Facebook: 2, TikTok: 2 });
-  assert.deepEqual(guia.frecuencias.find(f => f.canal === 'LinkedIn'), { canal: 'LinkedIn', minima: 2, maxima: 3, propuesta: 2, diasPropuestos: ['lunes', 'viernes'] });
+const { horarios, estudio, ...linkedin } = guia.frecuencias.find(f => f.canal === 'LinkedIn');
+  assert.deepEqual(linkedin, { canal: 'LinkedIn', minima: 2, maxima: 3, propuesta: 2, diasPropuestos: ['martes', 'miércoles'] });
+  assert.ok(horarios.every(h => /^\d{2}:00$/.test(h.hora)));
+  assert.match(estudio.url, /^https:/);
   assert.match(guia.criterioFrecuencia, /no exige publicar todos los días/);
   const exportado = exportarGuiaTscp(config, {}, guia);
   assert.match(exportado, /Frecuencia del flujo \/ semana/);
-  assert.match(exportado, /LinkedIn \| 2–3 \| 2 \| lunes, viernes/);
+  assert.match(exportado, /LinkedIn \| 2–3 \| 2 \| martes, miércoles \| martes 11:00/);
   for (const p of guia.publicaciones) {
     assert.ok(p.fecha >= '2026-11-23' && p.fecha <= '2026-11-29');
     assert.equal('copy' in p, false);
