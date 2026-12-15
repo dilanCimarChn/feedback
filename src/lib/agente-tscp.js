@@ -9,6 +9,7 @@ export const LENGUAJES_TSCP = {
   TikTok: 'Directo y conversacional: explicar una idea con claridad y sin promesas exageradas.'
 };
 export const OBJETIVOS_TSCP = {
+  ong: 'Captar ONGs hacia el marketplace de TSCP: que agenden una reunión, soliciten información o se registren.',
   voluntario: 'Acercar TSCP a voluntarios que puedan aportar tiempo, habilidades o presentar la propuesta dentro de su organización.',
   empresa: 'Acercar TSCP a empresas interesadas en colaborar con recursos, servicios o capacidad logística.'
 };
@@ -26,7 +27,7 @@ export function crearConfiguracionTscp(perfil = {}, guardado = {}, hoy) {
   }
   const vocabulario = Array.isArray(perfil.vocabulario_aprobado) && perfil.vocabulario_aprobado.length ? perfil.vocabulario_aprobado : perfil.palabras_clave || [];
   return {
-    objetivoTipo: 'voluntario', objetivo: OBJETIVOS_TSCP.voluntario,
+    objetivoTipo: 'ong', objetivo: OBJETIVOS_TSCP.ong,
     inicio: hoy, cantidad: 3, unidad: 'meses', redes: [...REDES_TSCP],
     idioma: 'Español', pais: 'US', zona: 'America/New_York',
     mision: perfil.mision || MISION, vocabulario,
@@ -39,7 +40,7 @@ export function crearConfiguracionTscp(perfil = {}, guardado = {}, hoy) {
 export function validarConfiguracionTscp(entrada, perfil = {}) {
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) throw new Error('Completa la configuración de campaña.');
   const base = crearConfiguracionTscp(perfil, entrada);
-  if (!['voluntario', 'empresa'].includes(base.objetivoTipo)) throw new Error('Elige voluntario o empresa como destinatario.');
+  if (!Object.hasOwn(OBJETIVOS_TSCP, base.objetivoTipo)) throw new Error('Elige ONG, voluntario o empresa como destinatario.');
   const objetivo = texto(base.objetivo, 1200, 'Objetivo');
   if (objetivo.length < 10) throw new Error('Describe el objetivo de la campaña con al menos diez caracteres.');
   if (!Number.isInteger(Number(base.cantidad))) throw new Error('La duración debe ser un número entero.');
