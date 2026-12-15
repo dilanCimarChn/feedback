@@ -4,7 +4,7 @@ La pantalla principal implementa los pasos 0 y 1 de las aclaraciones de marketin
 
 ## Paso 0 · Configuración
 
-Los campos iniciales son destinatario —voluntario o empresa—, descripción del objetivo, fecha de inicio y duración. Los cuatro canales propuestos son LinkedIn, Instagram, Facebook y TikTok, y se pueden seleccionar por campaña.
+Los campos iniciales son destinatario (ONG, voluntario o empresa; ONG es el valor inicial, según el flujo de marketing), descripción del objetivo, fecha de inicio y duración. Los cuatro canales propuestos son LinkedIn, Instagram, Facebook y TikTok, y se pueden seleccionar por campaña.
 
 La duración mínima es un día y la máxima un año, hasta 366 días. Se puede introducir en días, semanas o meses; por defecto son tres meses. El período se calcula en el servidor, sin delegar fechas a la IA.
 
@@ -48,9 +48,21 @@ En paralelo se buscan referencias temáticas con las APIs disponibles: YouTube, 
 
 La guía incluye un cronograma provisional mientras Marketing define el workflow. Utiliza como propuesta inicial la frecuencia del PDF: Instagram tres, LinkedIn dos, Facebook dos y TikTok dos salidas por semana completa, filtrando los canales seleccionados. LinkedIn toma dos de las dos a tres propuestas; esta elección requiere confirmación de marketing.
 
-La sección 4.3 no exige publicar todos los días ni asigna días concretos. La propuesta del sistema concentra las salidas en lunes, miércoles y viernes: Instagram los tres días, LinkedIn lunes y viernes, Facebook lunes y miércoles y TikTok miércoles y viernes. Son nueve adaptaciones entre cuatro canales en una semana completa, agrupadas en tres fechas, no nueve piezas originales obligatorias. Marketing debe aprobar esos días y la reutilización entre redes. Las semanas parciales incluyen únicamente fechas dentro de la campaña. La interfaz y las descargas distinguen las cantidades del flujo de los días propuestos.
+La sección 4.3 fija cantidades, no días. El sistema elige los tres días con más interacción para el conjunto de canales y, dentro de ellos, la hora de cada red. Parte de las ventanas publicadas por Sprout Social 2026 (datos de ONGs para Instagram, LinkedIn y Facebook; generales para TikTok). La respuesta de cuentas comparables en Bluesky ajusta la hora sin salir de esa ventana. Dos redes no coinciden en la misma hora. Cada salida incluye una hora alternativa para comparar.
 
-Cada entrada contiene fecha, canal, formato sugerido, tema, propósito, segmento, objetivo, CTA propuesto y una estructura por pasos. La primera salida de cada canal se vincula a su ejemplo de copy, hashtags y contenido; las demás requieren desarrollo editorial. No hay guiones finales ni una hora óptima supuestamente medida. Los períodos largos mantienen su condición provisional.
+Las horas son locales de la audiencia, en la zona horaria de la campaña. Si una fecha cae en feriado nacional, la salida pasa a otro día de la misma semana y queda avisada.
+
+El cronograma aplica estas reglas del flujo:
+
+- **Nueve campos** de la sección 4.4, con sus valores permitidos. Se añaden hora, pilar y enlace UTM.
+- **Etapas:** predomina Awareness el primer mes, Consideration el segundo y Conversion el tercero.
+- **Una idea por día de publicación,** adaptada a las redes de ese día: unas tres ideas por semana en lugar de nueve piezas distintas.
+- **Apertura con «What is TSCP?»,** la prioridad del paso 9. Después entran los temas que la IA propone a partir de las tendencias y el repertorio de `src/lib/ideas-tscp.js`.
+- **Casos de éxito:** la IA no los propone; quedan marcados hasta contar con un caso real y autorizado.
+
+Los temas de la IA deben citar una fuente consultada y se descartan si prometen gratuidad, costos o garantías. Aun así requieren revisión. Las primeras salidas enlazan un ejemplo de copy por canal; las demás necesitan desarrollo editorial. Se descarga en CSV y en `.ics`. Las fuentes y sus límites están en [REDES_SOCIALES.md](REDES_SOCIALES.md).
+
+Los días y horas son un punto de partida: los estudios no coinciden entre sí y ninguno mide la audiencia de TSCP. Tras unas cuatro semanas conviene sustituirlos por las estadísticas propias.
 
 La guía de email incluye cinco estructuras de contacto en los días relativos 0, 3, 7, 13 y 20, con objetivos y condiciones. No son correos redactados ni programados. Antes de ampliar esa función, marketing debe acordar destinatarios, contenido esperado, responsable, enlaces y condiciones de salida y baja.
 
@@ -69,10 +81,11 @@ Los módulos anteriores de generación y almacenamiento de calendarios se conser
 ## Implementación y comprobación
 
 - Modelo y guía: `src/lib/agente-tscp.js`.
-- Interfaz: `src/components/AgenteTscp.jsx`.
+- Cronograma: `src/lib/cronograma-tscp.js`; horarios: `src/lib/horarios-tscp.js`; repertorio: `src/lib/ideas-tscp.js`.
+- Interfaz: `src/components/AgenteTscp.jsx`, `CalendarioTscp.jsx` y `TendenciasTscp.jsx`.
 - Endpoint: `POST /api/diagnostico-tscp`, protegido mediante el código de acceso existente.
 - Diagnóstico y validación: `api/_lib/diagnostico-tscp.js`.
-- Identificación inicial: `api/_lib/perfiles-referentes-tscp.js`; referencias temáticas: `api/_lib/referencias-automaticas.js`.
+- Identificación inicial: `api/_lib/perfiles-referentes-tscp.js`; referencias temáticas: `api/_lib/referencias-automaticas.js`; tendencias sin claves: `api/_lib/tendencias-abiertas.js`.
 
 `npm test` cubre fechas, límites, selección de canales, referencias, métricas ausentes, acceso, fuentes inventadas, fallos parciales y guía sin piezas finales con proveedores simulados. `npm run build` compila el cliente. Las pruebas no acreditan permisos actuales de Meta ni calidad editorial de una campaña real.
 
