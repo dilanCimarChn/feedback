@@ -1,5 +1,7 @@
 import { rangoCampana } from './marketing.js';
-import { agendaTscp, FRECUENCIA_TSCP, SECUENCIA_EMAIL } from './tscp.js';
+import { FRECUENCIA_TSCP, SECUENCIA_EMAIL } from './tscp.js';
+import { crearCronogramaTscp, formatoPermitido } from './cronograma-tscp.js';
+import { ESTUDIOS_HORARIO, FUENTE_CONTRASTE } from './horarios-tscp.js';
 
 export const REDES_TSCP = ['LinkedIn', 'Instagram', 'Facebook', 'TikTok'];
 export const LENGUAJES_TSCP = {
@@ -9,6 +11,7 @@ export const LENGUAJES_TSCP = {
   TikTok: 'Directo y conversacional: explicar una idea con claridad y sin promesas exageradas.'
 };
 export const OBJETIVOS_TSCP = {
+  ong: 'Captar ONGs hacia el marketplace de TSCP: que agenden una reunión, soliciten información o se registren.',
   voluntario: 'Acercar TSCP a voluntarios que puedan aportar tiempo, habilidades o presentar la propuesta dentro de su organización.',
   empresa: 'Acercar TSCP a empresas interesadas en colaborar con recursos, servicios o capacidad logística.'
 };
@@ -26,7 +29,7 @@ export function crearConfiguracionTscp(perfil = {}, guardado = {}, hoy) {
   }
   const vocabulario = Array.isArray(perfil.vocabulario_aprobado) && perfil.vocabulario_aprobado.length ? perfil.vocabulario_aprobado : perfil.palabras_clave || [];
   return {
-    objetivoTipo: 'voluntario', objetivo: OBJETIVOS_TSCP.voluntario,
+    objetivoTipo: 'ong', objetivo: OBJETIVOS_TSCP.ong,
     inicio: hoy, cantidad: 3, unidad: 'meses', redes: [...REDES_TSCP],
     idioma: 'Español', pais: 'US', zona: 'America/New_York',
     mision: perfil.mision || MISION, vocabulario,
@@ -39,7 +42,7 @@ export function crearConfiguracionTscp(perfil = {}, guardado = {}, hoy) {
 export function validarConfiguracionTscp(entrada, perfil = {}) {
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) throw new Error('Completa la configuración de campaña.');
   const base = crearConfiguracionTscp(perfil, entrada);
-  if (!['voluntario', 'empresa'].includes(base.objetivoTipo)) throw new Error('Elige voluntario o empresa como destinatario.');
+  if (!Object.hasOwn(OBJETIVOS_TSCP, base.objetivoTipo)) throw new Error('Elige ONG, voluntario o empresa como destinatario.');
   const objetivo = texto(base.objetivo, 1200, 'Objetivo');
   if (objetivo.length < 10) throw new Error('Describe el objetivo de la campaña con al menos diez caracteres.');
   if (!Number.isInteger(Number(base.cantidad))) throw new Error('La duración debe ser un número entero.');
@@ -73,48 +76,37 @@ export function crearReferentesTscp() {
   })));
 }
 
-const TEMAS = [
-  { tema: 'Qué es TSCP y a quién ayuda', proposito: 'Awareness', estructura: ['Presentar el problema que aborda TSCP.', 'Explicar su función con información confirmada.', 'Indicar dónde conocer el proyecto.'] },
-  { tema: 'Cómo participar y qué se necesita', proposito: 'Consideration', estructura: ['Identificar a quién se dirige la propuesta.', 'Describir requisitos y pasos confirmados.', 'Señalar información que todavía debe validar el equipo.'] },
-  { tema: 'Formas de colaboración', proposito: 'Consideration', estructura: ['Describir la necesidad del segmento.', 'Relacionarla con una forma de colaboración confirmada.', 'Proponer una acción de contacto.'] },
-  { tema: 'El equipo y la misión del proyecto', proposito: 'Awareness', estructura: ['Presentar la misión aprobada.', 'Identificar equipo o socios con autorización.', 'Explicar cómo conocer el trabajo del proyecto.'] },
-  { tema: 'Próximo paso para colaborar', proposito: 'Conversion', estructura: ['Recordar el beneficio confirmado.', 'Explicar una acción concreta.', 'Comprobar el enlace de destino antes de producir.'] }
-];
-
 export function crearGuiaTscp(configuracion, diagnostico = {}) {
   const config = validarConfiguracionTscp(configuracion);
   const segmentos = Array.isArray(diagnostico?.segmentos) ? diagnostico.segmentos : [];
   const fuentes = new Set((diagnostico?.fuentes || []).map(f => f.id));
   const consultado = Date.parse(diagnostico?.consultado);
   const sugerencias = (Array.isArray(diagnostico?.sugerencias) ? diagnostico.sugerencias : []).filter(s => config.redes.includes(s.canal)).map((s, i) => ({ ...s, id: `sugerencia-${i + 1}` }));
-  const nombresDias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-  const frecuencias = config.redes.map(canal => ({ canal, ...FRECUENCIA_TSCP[canal], diasPropuestos: FRECUENCIA_TSCP[canal].diasPropuestos.map(dia => nombresDias[dia]) }));
+  const tendencias = diagnostico?.tendencias || {};
+  const { horarios, filas } = crearCronogramaTscp(config, { segmentos, temas: diagnostico?.temas || [], actividad: tendencias.actividad, feriados: tendencias.feriados });
+  const frecuencias = config.redes.map(canal => {
+    const { minima, maxima, propuesta } = FRECUENCIA_TSCP[canal], { fuente, url, ambito, contraste } = ESTUDIOS_HORARIO[canal];
+    return { canal, minima, maxima, propuesta, diasPropuestos: horarios[canal].map(h => h.nombre), horarios: horarios[canal], estudio: { fuente, url, ambito, contraste } };
+  });
   const redesConEjemplo = new Set();
-  const agenda = agendaTscp(config.inicio, config.fin).filter(p => config.redes.includes(p.red));
-  const publicaciones = agenda.map((fila, i) => {
-    const base = TEMAS[i % TEMAS.length];
-    const segmento = segmentos.find(s => s.canal === fila.red) || segmentos[i % Math.max(segmentos.length, 1)];
+  // Los ejemplos de copy no sustituyen la pieza de apertura, salvo en canales con una única salida.
+  const admiteEjemplo = fila => fila.idea !== filas[0].idea || !filas.some(f => f.red === fila.red && f.idea !== filas[0].idea);
+  const publicaciones = filas.map(({ fuentesTema, ...fila }) => {
     const referencia = (diagnostico?.benchmark || []).find(b => b.canal === fila.red && b.fuentes?.some(id => fuentes.has(id)));
     const distanciaConsulta = (Date.parse(fila.fecha) - consultado) / 86400000;
-    const referencias = distanciaConsulta >= -1 && distanciaConsulta <= 30 ? (referencia?.fuentes || []).filter(id => fuentes.has(id)) : [];
-    const ejemplo = !redesConEjemplo.has(fila.red) && sugerencias.find(s => s.canal === fila.red);
-    redesConEjemplo.add(fila.red);
-    return {
-      id: `${fila.fecha}-${fila.red}`, fecha: fila.fecha, red: fila.red,
-      formato: ejemplo?.formato || (fila.red === 'TikTok' ? 'Video vertical' : fila.red === 'Instagram' ? 'Carrusel o Reel' : 'Post o carrusel'),
-      tema: ejemplo?.tema || (i % TEMAS.length === 2 ? (config.objetivoTipo === 'empresa' ? 'Cómo colaborar con recursos o servicios' : 'Cómo aportar tiempo y habilidades') : base.tema),
-      proposito: base.proposito,
-      segmento: segmento?.segmento || (config.objetivoTipo === 'empresa' ? 'Empresas interesadas en colaborar' : 'Voluntarios interesados en colaborar'),
-      objetivo: segmento?.objetivo || config.objetivo,
-      cta: ejemplo?.cta || (config.objetivoTipo === 'empresa' ? 'Solicitar información de colaboración' : 'Conocer cómo participar'),
-      estructura: ejemplo?.estructura || [...base.estructura], referencias, sugerenciaId: ejemplo?.id || null,
-      fundamento: referencias.length ? 'Referencia del diagnóstico por revisar; esta estructura no demuestra rendimiento.' : 'Estructura editorial inicial, pendiente de validar con marketing.'
-    };
+    const vigentes = distanciaConsulta >= -1 && distanciaConsulta <= 30 ? referencia?.fuentes || [] : [];
+    const ejemplo = !redesConEjemplo.has(fila.red) && admiteEjemplo(fila) && sugerencias.find(s => s.canal === fila.red);
+    if (ejemplo) redesConEjemplo.add(fila.red);
+    const referencias = [...new Set([...(ejemplo ? ejemplo.fuentes || [] : fuentesTema), ...vigentes])].filter(id => fuentes.has(id));
+    return { ...fila, ...(ejemplo ? { formato: formatoPermitido(ejemplo.formato, fila.red), tema: ejemplo.tema, mensaje: ejemplo.gancho || ejemplo.idea, estructura: ejemplo.estructura, deTendencia: false } : {}),
+      referencias, sugerenciaId: ejemplo?.id || null,
+      fundamento: referencias.length ? 'Tema apoyado en las fuentes vinculadas; no garantiza rendimiento.' : 'Tema del flujo de marketing, pendiente de validar.' };
   });
   return {
     tipo: 'orientativo', estado: 'Propuesta por confirmar con marketing', inicio: config.inicio, fin: config.fin, zona: config.zona,
     frecuencia: Object.fromEntries(frecuencias.map(f => [f.canal, f.propuesta])), frecuencias,
-    criterioFrecuencia: 'Fuente: sección 4.3 del flujo de marketing. Son cantidades por canal y por semana completa; no exige publicar todos los días. Los días propuestos por el sistema requieren aprobación de Marketing. Las semanas parciales incluyen solo las fechas dentro de la campaña.',
+    criterioFrecuencia: 'Las cantidades por semana vienen de la sección 4.3 del flujo de marketing; no exige publicar todos los días. Los días y las horas salen de estudios publicados y se contrastan con cuentas comparables. Las horas son locales de la audiencia.',
+    fuenteContraste: FUENTE_CONTRASTE,
     publicaciones, sugerencias,
     emails: SECUENCIA_EMAIL.map(([dia, , condicion], i) => ({ dia, condicion,
       objetivo: ['Reconocer el propósito del destinatario', 'Explicar un beneficio confirmado', 'Explicar la comunidad y colaboración', 'Proponer un próximo paso sencillo', 'Cerrar el ciclo y ofrecer preferencias'][i],
@@ -127,11 +119,11 @@ export function crearGuiaTscp(configuracion, diagnostico = {}) {
       'Confirmar destinatarios, enlaces, condiciones de salida y baja de la secuencia de email.'
     ],
     limites: ['Los ejemplos de copy, hashtags e ideas son borradores para revisar. El resto del cronograma contiene estructuras; no son piezas finales.',
-      'Los hashtags se proponen por afinidad temática, sin acreditar popularidad ni alcance. Cada ejemplo se vincula a una primera salida por canal; las demás requieren desarrollo editorial.',
+      'Los hashtags se proponen por afinidad temática, sin acreditar popularidad ni alcance. Cada ejemplo de copy se vincula a una de las primeras salidas de su canal; las demás requieren desarrollo editorial.',
       'La frecuencia procede del documento de marketing: LinkedIn usa dos de las dos a tres salidas propuestas.',
-      'La distribución en lunes, miércoles y viernes es una propuesta del sistema, no una exigencia del flujo ni una medición de los mejores días.',
+      'Los días y las horas parten de promedios publicados, no de la audiencia de TSCP, y los estudios no coinciden entre sí. Prueba la hora alternativa y, tras cuatro semanas, usa tus propias estadísticas.',
       'Los cinco emails son una guía relativa a cada contacto, no envíos programados.',
-      'No se publican piezas, no se envían correos y no se conocen horarios óptimos sin estadísticas propias.']
+      'No se publican piezas ni se envían correos.']
   };
 }
 
@@ -153,6 +145,11 @@ export function exportarGuiaTscp(configuracion, diagnostico = {}, guia = crearGu
     for (const e of diagnostico.apoyo.estados || []) lineas.push(`- ${e.fuente}: ${e.estado}. ${e.detalle || ''}`);
     for (const f of diagnostico.apoyo.fuentes || []) lineas.push(`- ${f.id} · ${f.canalOrigen}: ${f.texto} · ${f.url} · ${f.alcance || ''}`);
   }
+  const tendencias = diagnostico?.tendencias;
+  if (tendencias?.temas?.length) {
+    lineas.push('', '## Tendencias del sector', '', `${tendencias.publicacionesAnalizadas} publicaciones públicas en ${tendencias.ventanaDias} días. ${tendencias.limite}`, '', '| Tema | Menciones en 30 días | Organizaciones | Respuesta relativa |', '| --- | --- | --- | --- |');
+    for (const t of tendencias.temas) lineas.push(`| ${celda(t.nombre)} | ${t.menciones30d} | ${celda(t.organizaciones.join(', '))} | ${t.indice ?? 'Sin dato'} |`);
+  }
   lineas.push('', '## Segmentos', '', '| Segmento | Necesidad | Objetivo | Canal |', '| --- | --- | --- | --- |');
   for (const s of diagnostico?.segmentos || []) lineas.push(`| ${celda(s.segmento)} | ${celda(s.necesidad)} | ${celda(s.objetivo)} | ${celda(s.canal)} |`);
   lineas.push('', '## Mensaje estratégico', '', diagnostico?.mensaje?.central || 'Pendiente de diagnóstico y validación.');
@@ -164,10 +161,10 @@ export function exportarGuiaTscp(configuracion, diagnostico = {}, guia = crearGu
   lineas.push('', '## Fuentes y pendientes', '');
   for (const f of diagnostico?.fuentes || []) lineas.push(`- ${f.id}: ${f.url || 'Sin enlace'} · ${f.tipo || ''} · ${f.fecha || 'Sin fecha'}`);
   for (const p of diagnostico?.pendientes || []) lineas.push(`- ${typeof p === 'string' ? p : p.detalle || p.mensaje || JSON.stringify(p)}`);
-  lineas.push('', '## Frecuencia de publicación', '', guia.criterioFrecuencia, '', '| Canal | Frecuencia del flujo / semana | Propuesta / semana | Días propuestos, por aprobar |', '| --- | --- | --- | --- |');
-  for (const f of guia.frecuencias) lineas.push(`| ${f.canal} | ${f.minima === f.maxima ? f.minima : `${f.minima}–${f.maxima}`} | ${f.propuesta} | ${f.diasPropuestos.join(', ')} |`);
-  lineas.push('', '## Cronograma orientativo', '', guia.estado, '', '| Fecha | Canal y formato | Tema y propósito | Segmento y objetivo | CTA propuesto | Estructura de trabajo | Referencias |', '| --- | --- | --- | --- | --- | --- | --- |');
-  for (const p of guia.publicaciones) lineas.push(`| ${p.fecha} | ${p.red} · ${celda(p.formato)} | ${celda(p.tema)} · ${p.proposito}${p.sugerenciaId ? ` · Ejemplo: ${p.sugerenciaId}` : ''} | ${celda(p.segmento)} · ${celda(p.objetivo)} | ${celda(p.cta)} | ${celda(p.estructura.join(' → '))} | ${celda(p.referencias.join(', ') || 'Hipótesis editorial')} |`);
+  lineas.push('', '## Frecuencia de publicación', '', guia.criterioFrecuencia, '', '| Canal | Frecuencia del flujo / semana | Propuesta / semana | Días propuestos, por aprobar | Horas | Fuente |', '| --- | --- | --- | --- | --- | --- |');
+  for (const f of guia.frecuencias) lineas.push(`| ${f.canal} | ${f.minima === f.maxima ? f.minima : `${f.minima}–${f.maxima}`} | ${f.propuesta} | ${f.diasPropuestos.join(', ')} | ${f.horarios.map(h => `${h.nombre} ${h.hora}`).join(', ')} | ${celda(f.estudio.fuente)} · ${f.estudio.url} |`);
+  lineas.push('', '## Cronograma orientativo', '', guia.estado, '', `Horas en ${guia.zona}.`, '', '| Fecha y hora | Canal y formato | Tema y propósito | Segmento y objetivo | CTA propuesto | Estructura de trabajo | Referencias |', '| --- | --- | --- | --- | --- | --- | --- |');
+  for (const p of guia.publicaciones) lineas.push(`| ${p.dia} ${p.fecha} ${p.hora} | ${p.red} · ${celda(p.formato)} | ${celda(p.tema)}: ${celda(p.mensaje)} · ${p.pilar} · ${p.proposito}${p.efemeride ? ` · ${celda(p.efemeride.nombre)} (${p.efemeride.fecha})` : ''}${p.sugerenciaId ? ` · Ejemplo: ${p.sugerenciaId}` : ''} | ${celda(p.segmento)} · ${celda(p.objetivo)} | ${celda(p.cta)} | ${celda(p.estructura.join(' → '))} | ${celda(p.referencias.join(', ') || 'Hipótesis editorial')} |`);
   lineas.push('', '## Estructura de email · máximo cinco correos en veinte días por contacto', '');
   for (const e of guia.emails) lineas.push(`- Día ${e.dia}: ${e.objetivo}. ${e.condicion}. Estructura: ${e.estructura.join(' → ')}`);
   lineas.push('', '## Paso 2 · Pendiente de marketing', '', ...guia.pendientesPaso2.map(p => `- ${p}`), '', ...guia.limites.map(p => `- ${p}`));

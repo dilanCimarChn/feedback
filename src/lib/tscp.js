@@ -2,6 +2,7 @@
 export const TSCP = {
   objetivo: 'Captar ONGs hacia el marketplace de TSCP; redes como campaña principal y email como apoyo a voluntarios que presentan TSCP a sus organizaciones.',
   descripcion: 'The Supply Chain Project conecta recursos excedentes y capacidad logística con necesidades humanas mediante un marketplace de apoyo logístico, tecnológico, capacitación y consultoría para ONGs.',
+  oferta: 'Apoyo logístico, apoyo tecnológico, capacitación especializada y consultoría, mediante consultores, proveedores logísticos, proveedores de software y profesionales. Para recibir apoyo hace falta una cuenta. No es un catálogo de productos ni una tienda de donaciones.',
   segmentos: ['Operadores de primera línea', 'ONGs pequeñas / grassroots', 'ONGs establecidas', 'Redes y coaliciones'],
   pilares: ['Discover the Platform', 'Success Stories', 'Why Join', 'Behind the Project', 'Join Now'],
   ctas: ['Learn more', 'Request info', 'Book intro meeting', 'Register now'],
