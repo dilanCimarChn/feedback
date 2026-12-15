@@ -216,31 +216,61 @@ function requerirTexto(valor, max = 1200) {
   return texto(valor, max);
 }
 
-export function validarGuiaDiagnostico(bruto, fuentes, redes, referentes) {
+// Corrige omisiones de formato sin añadir contenido: una cita ausente, inventada o ajena se retira y la entrada queda sin respaldo.
+export function repararGuia(bruto, fuentes, redes, referentes) {
+  const catalogo = new Map(fuentes.map(f => [f.id, f]));
+  const lista = valor => Array.isArray(valor) ? valor.filter(x => x && typeof x === 'object') : [];
+  const citas = (valor, filtro = () => true) => [...new Set((Array.isArray(valor) ? valor : [valor]).filter(id => catalogo.has(id) && filtro(catalogo.get(id))))].slice(0, 5);
+  const canal = valor => redes.find(red => red.toLowerCase() === texto(valor, 40).toLowerCase()) || valor;
+  const porCanal = (filas, max) => filas.filter(f => redes.includes(f.canal)).filter((f, i, todas) => todas.slice(0, i).filter(x => x.canal === f.canal).length < max);
+  const segmentos = lista(bruto?.segmentos).map(x => ({ ...x, canal: canal(x.canal) })).slice(0, 12);
+  const segmento = valor => segmentos.find(x => texto(x.segmento, 160).toLowerCase() === texto(valor, 160).toLowerCase())?.segmento;
+  const mensaje = bruto?.mensaje || {};
+  return {
+    ...bruto, segmentos,
+    benchmark: porCanal(lista(bruto?.benchmark).map(x => {
+      const fila = { ...x, canal: canal(x.canal) };
+      fila.referenteId = referentes.some(ref => ref.id === x.referenteId && ref.canal === fila.canal) ? x.referenteId : null;
+      fila.fuentes = citas(x.fuentes, f => f.canal === fila.canal && (fila.referenteId === null || f.referenteId === fila.referenteId) || fila.referenteId === null && !f.canal && Boolean(f.canalOrigen));
+      return fila;
+    }), 4),
+    mensaje: { ...mensaje, apoyos: (Array.isArray(mensaje.apoyos) ? mensaje.apoyos : []).map(a => typeof a === 'string' ? { texto: a, fuentes: [] } : { ...a, fuentes: citas(a?.fuentes) }).slice(0, 3),
+      variantes: lista(mensaje.variantes).map(v => ({ ...v, segmento: segmento(v.segmento) })).filter(v => v.segmento).slice(0, 12) },
+    sugerencias: porCanal(lista(bruto?.sugerencias).map(x => {
+      const red = canal(x.canal);
+      const etiquetas = (Array.isArray(x.hashtags) ? x.hashtags : texto(x.hashtags, 400).split(/[\s,]+/)).filter(h => typeof h === 'string').map(h => `#${h.trim().replace(/^#+/, '').replace(/[\s-]+/g, '')}`);
+      return { ...x, canal: red, fuentes: citas(x.fuentes, f => !f.canal || f.canal === red), hashtags: etiquetas.filter(h => /^#[\p{L}\p{N}_]{2,60}$/u.test(h)).slice(0, 6), estructura: Array.isArray(x.estructura) ? x.estructura.slice(0, 5) : x.estructura };
+    }), 2),
+  };
+}
+
+// En modo parcial se descartan solo las entradas no válidas; las comprobaciones de cada una son las mismas.
+export function validarGuiaDiagnostico(bruto, fuentes, redes, referentes, { parcial = false } = {}) {
+  const cada = (filas, validar) => parcial ? (Array.isArray(filas) ? filas : []).flatMap(x => { try { return [validar(x)]; } catch { return []; } }) : filas.map(validar);
   const catalogo = new Map(fuentes.map(f => [f.id, f]));
   const referencias = (ids, filtro = () => true) => {
     if (!Array.isArray(ids) || ids.length > 5 || ids.some(id => typeof id !== 'string' || !catalogo.has(id) || !filtro(catalogo.get(id)))) throw new ErrorDiagnostico('La guía citó una fuente inexistente o ajena al referente.', 502);
     return [...new Set(ids)];
   };
-  if (!Array.isArray(bruto?.segmentos) || !bruto.segmentos.length || bruto.segmentos.length > 12 || !Array.isArray(bruto.benchmark) || bruto.benchmark.length > 16 || !Array.isArray(bruto.mensaje?.apoyos) || bruto.mensaje.apoyos.length !== 3 || !Array.isArray(bruto.mensaje.variantes) || !bruto.mensaje.variantes.length || bruto.mensaje.variantes.length > 12) throw new ErrorDiagnostico('La guía debe incluir segmentos, benchmark, mensaje y tres apoyos.', 502);
-  const segmentos = bruto.segmentos.map(s => {
+  if (!parcial && (!Array.isArray(bruto?.segmentos) || !bruto.segmentos.length || bruto.segmentos.length > 12 || !Array.isArray(bruto.benchmark) || bruto.benchmark.length > 16 || !Array.isArray(bruto.mensaje?.apoyos) || bruto.mensaje.apoyos.length !== 3 || !Array.isArray(bruto.mensaje.variantes) || !bruto.mensaje.variantes.length || bruto.mensaje.variantes.length > 12)) throw new ErrorDiagnostico('La guía debe incluir segmentos, benchmark, mensaje y tres apoyos.', 502);
+  const segmentos = cada(bruto?.segmentos, s => {
     if (!redes.includes(s.canal)) throw new ErrorDiagnostico('Un segmento propone un canal no seleccionado.', 502);
     return { segmento: requerirTexto(s.segmento, 160), necesidad: requerirTexto(s.necesidad, 700), objetivo: requerirTexto(s.objetivo, 700), canal: s.canal, tono: requerirTexto(s.tono, 300) };
   });
-  const benchmark = bruto.benchmark.map(b => {
+  const benchmark = cada(bruto?.benchmark, b => {
     if (!redes.includes(b.canal) || b.referenteId !== null && !referentes.some(r => r.id === b.referenteId && r.canal === b.canal)) throw new ErrorDiagnostico('El benchmark atribuye un referente o canal no seleccionado.', 502);
     const ids = referencias(b.fuentes, f => f.canal === b.canal && (b.referenteId === null || f.referenteId === b.referenteId) || b.referenteId === null && !f.canal && Boolean(f.canalOrigen));
     const observadas = ids.filter(id => catalogo.get(id).texto);
     const apoyo = ids.some(id => catalogo.get(id).canalOrigen);
     return { referenteId: b.referenteId, canal: b.canal, fuentes: ids, cta: requerirTexto(b.cta, 500), tipoContenido: requerirTexto(b.tipoContenido, 500), recomendacion: requerirTexto(b.recomendacion, 1000), limite: requerirTexto(b.limite, 700), estado: apoyo ? 'Inspiración de fuentes complementarias; validar adaptación al canal' : observadas.length ? 'Sugerencia basada en la muestra; validar con marketing' : 'Hipótesis por validar; sin texto observado' };
   });
-  if (redes.some(red => !benchmark.some(b => b.canal === red))) throw new ErrorDiagnostico('El benchmark debe declarar recomendaciones o pendientes para cada canal seleccionado.', 502);
-  const variantes = bruto.mensaje.variantes.map(v => {
+  if (!parcial && redes.some(red => !benchmark.some(b => b.canal === red))) throw new ErrorDiagnostico('El benchmark debe declarar recomendaciones o pendientes para cada canal seleccionado.', 502);
+  const variantes = cada(bruto?.mensaje?.variantes, v => {
     if (!segmentos.some(s => s.segmento === v.segmento)) throw new ErrorDiagnostico('La variante no corresponde a un segmento de la guía.', 502);
     return { segmento: v.segmento, mensaje: requerirTexto(v.mensaje, 700) };
   });
-  if (!Array.isArray(bruto.sugerencias) || bruto.sugerencias.length > redes.length * 2) throw new ErrorDiagnostico('La guía debe incluir sugerencias de contenido por canal.', 502);
-  const sugerencias = bruto.sugerencias.map(s => {
+  if (!parcial && (!Array.isArray(bruto.sugerencias) || bruto.sugerencias.length > redes.length * 2)) throw new ErrorDiagnostico('La guía debe incluir sugerencias de contenido por canal.', 502);
+  const sugerencias = cada(bruto?.sugerencias, s => {
     if (!redes.includes(s.canal)) throw new ErrorDiagnostico('Una sugerencia pertenece a un canal no seleccionado.', 502);
     const ids = referencias(s.fuentes, f => !f.canal || f.canal === s.canal);
     if (!Array.isArray(s.hashtags) || s.hashtags.length < 3 || s.hashtags.length > 6 || s.hashtags.some(h => typeof h !== 'string' || !/^#[\p{L}\p{N}_]{2,60}$/u.test(h))) throw new ErrorDiagnostico('Cada sugerencia necesita entre tres y seis hashtags válidos.', 502);
@@ -251,8 +281,9 @@ export function validarGuiaDiagnostico(bruto, fuentes, redes, referentes) {
       fundamento: apoyo ? 'Propuesta basada en el brief y fuentes complementarias consultadas; adaptar al canal, sin atribuirles métricas de otras redes.' : observada ? 'Propuesta con referencias de la muestra; no acredita rendimiento.' : 'Propuesta editorial basada en el brief; sin evidencia de rendimiento.',
       estado: 'Borrador orientativo · requiere revisión de Marketing' };
   });
-  if (redes.some(red => !sugerencias.some(s => s.canal === red) || sugerencias.filter(s => s.canal === red).length > 2)) throw new ErrorDiagnostico('Incluye una o dos sugerencias para cada canal seleccionado.', 502);
-  return { benchmark, segmentos, sugerencias, mensaje: { central: requerirTexto(bruto.mensaje.central, 1000), apoyos: bruto.mensaje.apoyos.map(a => ({ texto: requerirTexto(a.texto, 700), fuentes: referencias(a.fuentes), estado: 'Propuesta estratégica pendiente de aprobación de marketing' })), variantes } };
+  if (!parcial && redes.some(red => !sugerencias.some(s => s.canal === red) || sugerencias.filter(s => s.canal === red).length > 2)) throw new ErrorDiagnostico('Incluye una o dos sugerencias para cada canal seleccionado.', 502);
+  if (parcial && !texto(bruto?.mensaje?.central, 1000)) return { benchmark, segmentos, sugerencias, mensaje: null };
+  return { benchmark, segmentos, sugerencias, mensaje: { central: requerirTexto(bruto.mensaje.central, 1000), apoyos: cada(bruto.mensaje.apoyos, a => ({ texto: requerirTexto(a.texto, 700), fuentes: referencias(a.fuentes), estado: 'Propuesta estratégica pendiente de aprobación de marketing' })), variantes } };
 }
 
 // Los casos de éxito exigen hechos autorizados: la IA no los propone.
@@ -316,9 +347,11 @@ Escribe conciso: una frase breve por campo, salvo el copy. Una entrada de benchm
 En temas propone entre 8 y 12 ideas para el cronograma, repartidas entre los pilares ${PILARES_IA.join(', ')}, a partir de lo que publican las organizaciones comparables (fuentes tendencia:... o apoyo:...). Cada tema adapta ese asunto a lo que ofrece TSCP, cita la fuente que lo inspira y lleva un mensaje de una frase con el beneficio para el público. El tema es un título publicable con un ángulo concreto: una pregunta, una lista, un error común, una comparación o un paso a paso. Válidos: «5 datos que debes tener listos antes de pedir transporte», «¿Donación útil o problema de almacén? Cómo distinguirlas». No válidos por genéricos: «Optimización de suministros», «Alianzas que transforman», ni el nombre de una categoría entre corchetes. La misma regla se aplica al tema de cada sugerencia. Qué ofrece TSCP: ${TSCP.oferta} No afirmes resultados, gratuidad, costos, garantías, verificación, trazabilidad, inventario ni experiencias de ONGs con TSCP. No uses tragedias, víctimas ni crisis con nombre propio como gancho, no pidas donaciones y no atribuyas a TSCP lo que hacen otras organizaciones.
 Devuelve SOLO JSON con esta estructura: {"temas":[{"pilar":"pilar exacto","tema":"título corto","mensaje":"una frase","fuentes":["tendencia:1"]}],"benchmark":[{"referenteId":null,"canal":"canal seleccionado","fuentes":[],"cta":"criterio de CTA","tipoContenido":"observación o hipótesis","recomendacion":"qué considerar y por qué","limite":"límite de la muestra"}],"segmentos":[{"segmento":"nombre","necesidad":"necesidad a validar","objetivo":"acción buscada","canal":"canal seleccionado","tono":"tono"}],"mensaje":{"central":"mensaje estratégico","apoyos":[{"texto":"apoyo a validar","fuentes":[]}],"variantes":[{"segmento":"nombre exacto de un segmento","mensaje":"enfoque"}]},"sugerencias":[{"canal":"canal seleccionado","tema":"tema","idea":"qué mostrar","formato":"formato propio del canal","gancho":"apertura sugerida","copy":"borrador orientativo con CTA","hashtags":["#TSCP","#Colaboracion","#ImpactoSocial"],"cta":"acción propuesta","estructura":["paso 1","paso 2"],"fuentes":["brief:objetivo"]}]}. referenteId debe ser un ID seleccionado o el valor JSON null, nunca la cadena "null". mensaje.apoyos debe tener exactamente tres entradas. Cada canal seleccionado debe tener todos sus apartados.
 DATOS:\n${JSON.stringify(contexto)}`;
+  let ultima = null;
   const solicitar = async tiempoRespuestaMs => {
-    const bruto = await gemini(apiKey, [{ text: prompt }], { tiempoRespuestaMs, pensamientoRapido: true });
-    return { ...validarGuiaDiagnostico(bruto, fuentes, configuracion.redes, referentes), temas: validarTemas(bruto?.temas, fuentes) };
+    const bruto = repararGuia(await gemini(apiKey, [{ text: prompt }], { tiempoRespuestaMs, pensamientoRapido: true }), fuentes, configuracion.redes, referentes);
+    ultima = bruto;
+    return { ...validarGuiaDiagnostico(bruto, fuentes, configuracion.redes, referentes), temas: validarTemas(bruto.temas, fuentes) };
   };
   const comienzo = Date.now();
   try {
@@ -331,6 +364,11 @@ DATOS:\n${JSON.stringify(contexto)}`;
     }
     return { ...base, ...guia, estadoGuia: 'Propuesta para revisión' };
   } catch (error) {
+    if (ultima) {
+      const rescatada = validarGuiaDiagnostico(ultima, fuentes, configuracion.redes, referentes, { parcial: true });
+      if (rescatada.sugerencias.length || rescatada.segmentos.length || rescatada.benchmark.length) return { ...base, ...rescatada, temas: validarTemas(ultima.temas, fuentes), estadoGuia: 'Propuesta parcial para revisión',
+        pendientes: [...pendientes, 'La IA dejó apartados sin completar. Se conserva lo válido; vuelve a generar si falta un canal.'] };
+    }
     const fallo = falloGuia(error);
     return { ...base, benchmark: [], segmentos: [], sugerencias: [], temas: [], mensaje: null, estadoGuia: 'Pendiente', falloGuia: fallo, pendientes: [...pendientes, fallo.causa, 'Las observaciones del diagnóstico se conservan para revisión y un nuevo intento.'] };
   }

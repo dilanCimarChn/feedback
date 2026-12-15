@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/diagnostico-tscp.js';
 import { crearConfiguracionTscp, crearReferentesTscp, validarConfiguracionTscp, REDES_TSCP } from '../src/lib/agente-tscp.js';
-import { crearDiagnosticoTscp, normalizarReferentes, recopilarBenchmark, resumirMuestra, validarGuiaDiagnostico, urlReferente } from '../api/_lib/diagnostico-tscp.js';
+import { crearDiagnosticoTscp, normalizarReferentes, recopilarBenchmark, repararGuia, resumirMuestra, validarGuiaDiagnostico, urlReferente } from '../api/_lib/diagnostico-tscp.js';
 
 const ahora = new Date('2026-11-25T12:00:00Z');
 const configuracion = (extra = {}) => validarConfiguracionTscp(crearConfiguracionTscp({}, extra, '2026-11-25'));
@@ -312,4 +312,28 @@ test('un formato incorrecto se reintenta una sola vez; la cuota no se reintenta'
   assert.equal(fallido.falloGuia.codigo, 'formato');
   const [, una] = await ejecutar(() => { throw Object.assign(new Error('cuota'), { status: 429 }); });
   assert.equal(una, 1);
+});
+
+test('omisiones de formato de la IA se reparan sin inventar respaldo', async () => {
+  const fuentes = [{ id: 'brief:objetivo', canal: null, texto: 'x' }];
+  const bruto = guia();
+  bruto.benchmark[0] = { ...bruto.benchmark[0], referenteId: 'null', fuentes: undefined };
+  bruto.mensaje.apoyos = ['Uno', { texto: 'Dos' }, { texto: 'Tres', fuentes: ['inventada'] }, { texto: 'Sobra', fuentes: [] }];
+  bruto.mensaje.variantes[0].segmento = 'PERSONAS interesadas en colaborar';
+  Object.assign(bruto.sugerencias[0], { canal: 'instagram', hashtags: ['TSCP', '#Impacto Social', '#ONG', '<script>'], fuentes: ['brief:objetivo', 'inventada'] });
+  const r = validarGuiaDiagnostico(repararGuia(bruto, fuentes, ['Instagram'], []), fuentes, ['Instagram'], []);
+  assert.deepEqual(r.mensaje.apoyos.map(a => a.fuentes), [[], [], []]);
+  assert.equal(r.benchmark[0].referenteId, null);
+  assert.match(r.benchmark[0].estado, /Hipótesis/);
+  assert.deepEqual(r.sugerencias[0].hashtags, ['#TSCP', '#ImpactoSocial', '#ONG']);
+  assert.deepEqual(r.sugerencias[0].fuentes, ['brief:objetivo']);
+  for (const malo of [null, [], 'texto', { mensaje: null, sugerencias: {} }]) assert.doesNotThrow(() => repararGuia(malo, fuentes, ['Instagram'], []));
+});
+
+test('si faltan apartados tras el reintento se conserva la parte válida', async () => {
+  const caida = async () => { throw new Error('sin red'); };
+  const d = await crearDiagnosticoTscp({ configuracion: configuracion({ redes: ['Instagram', 'Facebook'] }), referentes: [] }, { env: {}, ahora, observar: caida, investigar: caida, gemini: async () => guia(['Instagram']) });
+  assert.equal(d.estadoGuia, 'Propuesta parcial para revisión');
+  assert.deepEqual(d.sugerencias.map(s => s.canal), ['Instagram']);
+  assert.ok(d.segmentos.length && d.mensaje.central && d.pendientes.some(p => p.includes('apartados sin completar')));
 });
