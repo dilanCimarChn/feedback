@@ -119,3 +119,15 @@ export function crearCronogramaTscp(config, { temas = [], actividad = {}, feriad
   });
   return { horarios, filas };
 }
+
+const celda = valor => {
+  let s = Array.isArray(valor) ? valor.join(' · ') : String(valor ?? '');
+  if (/^\s*[=+@-]/.test(s)) s = `'${s}`;
+  return `"${s.replaceAll('"', '""')}"`;
+};
+
+export function cronogramaCsv(guia) {
+  const columnas = [['Campaña', 'campana'], ['Tema', 'tema'], ['Mensaje', 'mensaje'], ['Propósito', 'proposito'], ['Público objetivo', 'segmento'], ['CTA', 'cta'], ['Formato', 'formato'], ['Plataforma', 'red'], ['Fecha estimada', 'fecha'],
+    ['Semana', 'fechaEstimada'], ['Hora', 'hora'], ['Hora alternativa', 'horaAlternativa'], ['Zona horaria', 'zona'], ['Pilar', 'pilar'], ['Idea', 'idea'], ['Enlace UTM', 'url'], ['Por qué esta hora', 'motivoHorario'], ['Avisos', 'avisos']];
+  return '\uFEFF' + [columnas.map(([nombre]) => celda(nombre)).join(','), ...guia.publicaciones.map(p => columnas.map(([, campo]) => celda(p[campo])).join(','))].join('\r\n');
+}
