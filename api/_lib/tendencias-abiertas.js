@@ -159,3 +159,60 @@ export function analizarTendencias(items, { zona = 'America/New_York', ahora = n
     actividad: { muestra: conHora.length, dias: agrupar(conHora, x => x.dia).map(({ valor, ...r }) => ({ dia: valor, ...r })).sort((a, b) => a.dia - b.dia), horas: agrupar(conHora, x => x.hora).map(({ valor, ...r }) => ({ hora: valor, ...r })).sort((a, b) => a.hora - b.hora) },
   };
 }
+
+// Compara los últimos 28 días con los 28 anteriores; Wikimedia publica con uno o dos días de retraso.
+async function interesWikipedia(tema, ahora, fetchImpl) {
+  const dia = atras => new Date(ahora.getTime() - atras * DIA).toISOString().slice(0, 10).replaceAll('-', '');
+  const d = await pedir(`https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/${encodeURIComponent(tema.articulo)}/daily/${dia(58)}/${dia(3)}`, 'json', fetchImpl);
+  const vistas = (d.items || []).map(x => Number(x.views) || 0);
+  if (vistas.length < 50) return null;
+  const antes = promedio(vistas.slice(0, -28)), despues = promedio(vistas.slice(-28));
+  return antes >= 5 ? Math.round((despues / antes - 1) * 100) : null;
+}
+
+async function leerFeriados(pais, anios, fetchImpl) {
+  const listas = await Promise.all(anios.map(a => pedir(`https://date.nager.at/api/v3/PublicHolidays/${a}/${pais}`, 'json', fetchImpl)));
+  return listas.flat().filter(f => f?.global && /^\d{4}-\d{2}-\d{2}$/.test(f.date || '')).map(f => ({ fecha: f.date, nombre: limpiar(f.name, 100) }));
+}
+
+function catalogar(temas) {
+  const vistas = new Set(), fuentes = [];
+  for (const tema of temas.slice(0, 8)) for (const e of tema.ejemplos.slice(0, 2)) {
+    if (vistas.has(e.url)) continue;
+    vistas.add(e.url);
+    fuentes.push({ id: `tendencia:${fuentes.length + 1}`, tipo: `${e.red} público · ${e.organizacion}`, canal: null, canalOrigen: e.red, referenteId: null, url: e.url, fecha: e.fecha, titulo: e.texto.slice(0, 160), texto: `[${tema.nombre}] ${e.organizacion}: ${e.texto}`, alcance: 'Contenido público de una organización comparable o de un medio del sector; no acredita resultados en otras redes.' });
+  }
+  return fuentes;
+}
+
+export async function recopilarTendenciasAbiertas({ configuracion }, { fetchImpl = globalThis.fetch, ahora = new Date() } = {}) {
+  const { pais = 'US', zona = 'America/New_York', inicio, fin } = configuracion;
+  const anios = [...new Set([inicio, fin].filter(Boolean).map(f => f.slice(0, 4)))];
+  const consultar = async () => {
+    const tareas = [
+      ...FUENTES_ABIERTAS.bluesky.map(f => ({ grupo: 'Bluesky', nombre: f.nombre, cargar: async () => conIndice(leerBluesky(await pedir(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${f.cuenta}&limit=100&filter=posts_no_replies`, 'json', fetchImpl), f.cuenta), 'interacciones') })),
+      ...FUENTES_ABIERTAS.youtube.map(f => ({ grupo: 'YouTube', nombre: f.nombre, cargar: async () => conIndice(leerYoutubeRss(await pedir(`https://www.youtube.com/feeds/videos.xml?channel_id=${f.canal}`, 'text', fetchImpl)), 'vistas') })),
+      ...FUENTES_ABIERTAS.blogs.map(f => ({ grupo: 'Blogs de referentes', red: 'Blog', nombre: f.nombre, cargar: async () => leerRss(await pedir(f.url, 'text', fetchImpl)) })),
+      ...FUENTES_ABIERTAS.sector.map(f => ({ grupo: 'Medios del sector', red: 'Medio', nombre: f.nombre, cargar: async () => leerRss(await pedir(f.url, 'text', fetchImpl)) })),
+    ];
+    const [lecturas, interes, feriados] = await Promise.all([
+      Promise.allSettled(tareas.map(x => x.cargar())),
+      Promise.allSettled(TEMAS_SECTOR.map(x => interesWikipedia(x, ahora, fetchImpl))),
+      Promise.allSettled([anios.length ? leerFeriados(pais, anios, fetchImpl) : []]),
+    ]);
+    const items = lecturas.flatMap((r, i) => r.status === 'fulfilled' ? r.value.map(x => ({ indice: null, ...x, organizacion: tareas[i].nombre, red: tareas[i].red || tareas[i].grupo })) : []);
+    const estados = [...new Set(tareas.map(x => x.grupo))].map(fuente => {
+      const indices = tareas.map((x, i) => x.grupo === fuente ? i : -1).filter(i => i >= 0);
+      const leidas = indices.filter(i => lecturas[i].status === 'fulfilled');
+      const fallidas = indices.filter(i => lecturas[i].status === 'rejected').map(i => tareas[i].nombre);
+      return { fuente, estado: !leidas.length ? 'No disponible' : fallidas.length ? 'Parcial' : 'Consultada', detalle: `${leidas.reduce((s, i) => s + lecturas[i].value.length, 0)} publicaciones de ${leidas.length}/${indices.length} organizaciones.${fallidas.length ? ` Sin respuesta: ${fallidas.join(', ')}.` : ''}` };
+    });
+    const interesLeido = interes.filter(r => r.status === 'fulfilled' && r.value !== null).length;
+    estados.push({ fuente: 'Interés en Wikipedia', estado: interesLeido ? 'Consultada' : 'No disponible', detalle: `Variación de lecturas en inglés de ${interesLeido}/${TEMAS_SECTOR.length} temas: últimos 28 días frente a los 28 anteriores.` });
+    estados.push({ fuente: 'Feriados', estado: feriados[0].status === 'fulfilled' ? 'Consultada' : 'No disponible', detalle: feriados[0].status === 'fulfilled' ? `${feriados[0].value.length} feriados nacionales de ${pais}.` : `No se pudieron leer los feriados de ${pais}; revisa las fechas.` });
+    const analisis = analizarTendencias(items, { zona, ahora, interes: Object.fromEntries(TEMAS_SECTOR.map((x, i) => [x.id, interes[i].status === 'fulfilled' ? interes[i].value : null])) });
+    return { consultado: ahora.toISOString(), ...analisis, fuentes: catalogar(analisis.temas), feriados: feriados[0].status === 'fulfilled' ? feriados[0].value : [], estados,
+      limite: 'Bluesky, YouTube, blogs y medios son observaciones públicas, no mediciones de Instagram, LinkedIn, Facebook ni TikTok. El índice compara cada pieza con el promedio de su propia cuenta (1 = normal).' };
+  };
+  return cache(huella(['tendencias-abiertas', pais, zona, anios]), consultar, r => r.estados.some(e => e.estado === 'No disponible') ? 60000 : 1800000);
+}
