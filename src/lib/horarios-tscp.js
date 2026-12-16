@@ -1,4 +1,5 @@
 import { FRECUENCIA_TSCP } from './tscp.js';
+import { esIngles } from './idioma.js';
 
 export const NOMBRES_DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
@@ -16,6 +17,8 @@ export const ESTUDIOS_HORARIO = {
 };
 export const FUENTE_CONTRASTE = { nombre: 'Buffer · Best time to post 2026', url: 'https://buffer.com/resources/best-time-to-post-social-media/' };
 
+const DIAS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const fuenteEn = red => red === 'TikTok' ? 'Sprout Social 2026, TikTok across all industries' : `Sprout Social 2026, ${red} for nonprofits`;
 const LABORABLES = [1, 2, 3, 4, 5];
 const horasDe = (red, dia) => (ESTUDIOS_HORARIO[red].ventanas[dia] || []).flatMap(([a, b]) => Array.from({ length: b - a }, (_, i) => a + i));
 const combinaciones = (lista, n) => n === 0 ? [[]] : lista.flatMap((x, i) => combinaciones(lista.slice(i + 1), n - 1).map(r => [x, ...r]));
@@ -28,7 +31,7 @@ function senal(filas, clave, valor) {
 }
 
 /** Elige días y horas por red. Concentra el trabajo en tres días y evita que dos redes coincidan en la misma hora. */
-export function planificarHorarios(redes, actividad = {}) {
+export function planificarHorarios(redes, actividad = {}, idioma = 'es') {
   const peso = (red, dia) => {
     const mayor = Math.max(...LABORABLES.map(d => horasDe(red, d).length));
     return horasDe(red, dia).length / mayor + senal(actividad?.dias, 'dia', dia) * 0.2;
@@ -56,17 +59,17 @@ export function planificarHorarios(redes, actividad = {}) {
       const ventana = ESTUDIOS_HORARIO[red].ventanas[dia].map(([a, b]) => `${formatoHora(a)}–${formatoHora(b)}`).join(' y ');
       const respaldo = senal(actividad?.horas, 'hora', orden[0].h) > 0 ? '; las cuentas comparables también recibieron más respuesta de lo normal a esa hora' : '';
       return { dia, nombre: NOMBRES_DIAS[dia], hora: formatoHora(orden[0].h), alternativa: alternativa ? formatoHora(alternativa.h) : null, ventana,
-        motivo: `Ventana ${ventana} del ${NOMBRES_DIAS[dia]} según ${ESTUDIOS_HORARIO[red].fuente}${respaldo}.` };
+        motivo: esIngles(idioma) ? `${DIAS_EN[dia]} ${ventana.replace(' y ', ' and ')} window from ${fuenteEn(red)}${respaldo ? '; similar accounts also got more response than usual at this hour' : ''}.` : `Ventana ${ventana} del ${NOMBRES_DIAS[dia]} según ${ESTUDIOS_HORARIO[red].fuente}${respaldo}.` };
     });
   }
   return Object.fromEntries(redes.map(red => [red, plan[red]]));
 }
 
 /** Hora propuesta para un día suelto, por ejemplo al mover una salida que cae en feriado. */
-export function horarioDelDia(red, dia, ocupadas = new Set()) {
+export function horarioDelDia(red, dia, ocupadas = new Set(), idioma = 'es') {
   const horas = horasDe(red, dia);
   if (!horas.length) return null;
   const centro = horas[Math.floor((horas.length - 1) / 2)];
   const hora = [...horas].sort((a, b) => ocupadas.has(formatoHora(a)) - ocupadas.has(formatoHora(b)) || Math.abs(a - centro) - Math.abs(b - centro))[0];
-  return { dia, nombre: NOMBRES_DIAS[dia], hora: formatoHora(hora), alternativa: null, motivo: `Ventana del ${NOMBRES_DIAS[dia]} según ${ESTUDIOS_HORARIO[red].fuente}.` };
+  return { dia, nombre: NOMBRES_DIAS[dia], hora: formatoHora(hora), alternativa: null, motivo: esIngles(idioma) ? `${DIAS_EN[dia]} window from ${fuenteEn(red)}.` : `Ventana del ${NOMBRES_DIAS[dia]} según ${ESTUDIOS_HORARIO[red].fuente}.` };
 }

@@ -29,9 +29,13 @@ export function agendaTscp(inicio, fin, origen = inicio) {
   return filas;
 }
 
-export function enlacesTscp(cta, red, id) {
-  const base = cta==='Register now'?'https://app.thesupplychainproject.org/':cta==='Learn more'?'https://thesupplychainproject.org/how-it-works.html':null;
-  if(!base)return 'Pendiente: confirmar enlace de información o reunión con TSCP';
+export const enlacePublico = valor => { try { const u = new URL(String(valor || '').trim()); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch { return ''; } };
+
+/** Enlace con UTM por pieza. Usa primero el que confirmó el equipo y nunca inventa el que falta. */
+export function enlacesTscp(cta, red, id, enlaces = {}, conBase = true) {
+  const propio = { 'Request info': enlaces?.informacion, 'Book intro meeting': enlaces?.reunion, 'Register now': enlaces?.registro, 'Learn more': enlaces?.conocer }[cta];
+  const base = enlacePublico(propio) || (!conBase ? '' : cta==='Register now'?'https://app.thesupplychainproject.org/':cta==='Learn more'?'https://thesupplychainproject.org/how-it-works.html':'');
+  if(!base)return conBase ? 'Pendiente: confirmar enlace de información o reunión con TSCP' : 'Pendiente: confirmar enlace de destino con TSCP';
   const u=new URL(base);
   for(const [k,v] of Object.entries({utm_source:red.toLowerCase(),utm_medium:red==='Email'?'email':'social',utm_campaign:'ngo_acquisition',utm_content:id}))u.searchParams.set(k,v);
   return u.toString();
