@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { llamarApi } from '../lib/api';
+import './conexiones.css';
 
 export default function ConexionesApis() {
   const [estado, setEstado] = useState(null);
@@ -31,7 +32,7 @@ export default function ConexionesApis() {
         {!!f.variables.length && <ul>{f.variables.map(v => <li key={v.nombre}><code>{v.nombre}</code> · {v.configurada ? 'Presente' : 'Ausente'}{v.opcional ? ' · opcional' : ''}</li>)}</ul>}
         <a href={f.documentacion} target="_blank" rel="noopener noreferrer">Ver documentación oficial</a>
       </details>)}</div>
-      <p className="tscp-ayuda">Para comprobar acceso real, usa Fuentes y tendencias. La generación del diagnóstico comprueba Gemini y los referentes configurados; los errores se muestran junto al resultado.</p>
+      <p className="tscp-ayuda">Para comprobar acceso real, usa los buscadores de esta pantalla. La generación del diagnóstico comprueba Gemini y los referentes configurados; los errores se muestran junto al resultado.</p>
     </>}
   </details>;
 }
