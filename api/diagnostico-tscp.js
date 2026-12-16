@@ -1,6 +1,7 @@
 import { validarSolicitud } from './_lib/comun.js';
 import { responderErrorServicio } from './_lib/carga.js';
 import { crearDiagnosticoTscp, normalizarReferentes } from './_lib/diagnostico-tscp.js';
+import { recopilarTendenciasAbiertas } from './_lib/tendencias-abiertas.js';
 import { validarConfiguracionTscp } from '../src/lib/agente-tscp.js';
 
 export default async function handler(req, res) {
@@ -15,6 +16,14 @@ export default async function handler(req, res) {
     configuracion = validarConfiguracionTscp(entrada.configuracion || {}, perfil);
     referentes = normalizarReferentes(entrada.referentes || [], configuracion.redes);
   } catch (error) { return res.status(400).json({ error: error.message }); }
+  // Solo tendencias: mantiene al día las sugerencias sin cambiar el plan ni consultar la IA.
+  if (entrada.accion === 'tendencias') {
+    try {
+      const { temas, hashtagsActivos, publicacionesAnalizadas, ventanaDias, consultado } = await recopilarTendenciasAbiertas({ configuracion });
+      res.setHeader?.('Cache-Control', 'private, no-store');
+      return res.status(200).json({ temas, hashtagsActivos, publicacionesAnalizadas, ventanaDias, consultado });
+    } catch { return res.status(502).json({ error: 'No se pudieron consultar las tendencias. Se conservan las anteriores.' }); }
+  }
   try {
     const diagnostico = await crearDiagnosticoTscp({ configuracion, perfil, referentes }, { apiKey });
     res.setHeader?.('Cache-Control', 'private, no-store');
