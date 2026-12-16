@@ -29,6 +29,10 @@ export function agendaTscp(inicio, fin, origen = inicio) {
   return filas;
 }
 
+// Promesas que el flujo de marketing pide no afirmar sin confirmación.
+export const PROMESA_TSCP = /\b(?:gratis|gratuit\w*|sin (?:\S+ ){0,2}costos?|(?<!feel )free|no cost|garantiza\w*|guarante\w*|verificad\w+|verified|vetted|trazabilidad|inventario disponible)\b/i;
+export const SEGMENTOS_EN = ['Frontline operators', 'Small / grassroots nonprofits', 'Established nonprofits', 'Networks and coalitions'];
+
 export const enlacePublico = valor => { try { const u = new URL(String(valor || '').trim()); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch { return ''; } };
 
 /** Enlace con UTM por pieza. Usa primero el que confirmó el equipo y nunca inventa el que falta. */
