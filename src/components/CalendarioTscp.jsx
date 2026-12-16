@@ -1,11 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { descargarArchivo } from '../lib/marketing';
 import { cronogramaCsv, cronogramaIcs } from '../lib/cronograma-tscp';
+import { useIdioma } from '../lib/useIdioma';
+import { fechaLarga, horaLegible, localeDe, nombreDia } from '../lib/idioma';
+import { activas } from '../lib/seguimiento-tscp';
 
 const DIA = 86400000;
-const enlace = valor => { try { const u = new URL(valor); return u.protocol === 'https:' ? u.href : null; } catch { return null; } };
-const nombreMes = mes => new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${mes}-01`));
-const fechaLarga = fecha => new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(fecha));
+const LUNES = '2024-01-01';
 
 function semanasDelMes(mes) {
   const primero = Date.parse(`${mes}-01`), fin = new Date(primero);
@@ -15,77 +16,45 @@ function semanasDelMes(mes) {
   return semanas;
 }
 
-function Detalle({ p, catalogo }) {
-  const abrirEjemplo = () => { const ejemplo = document.getElementById(p.sugerenciaId); if (ejemplo) ejemplo.open = true; };
-  return <article className="tscp-ficha" aria-live="polite">
-    <h4>{p.tema}</h4>
-    <p>{p.mensaje}</p>
-    <dl>
-      <dt>Cuándo</dt><dd>{fechaLarga(p.fecha)}, {p.hora}{p.horaAlternativa && ` (para comparar: ${p.horaAlternativa})`}</dd>
-      <dt>Plataforma y formato</dt><dd>{p.red} · {p.formato}</dd>
-      <dt>Propósito</dt><dd>{p.proposito} · {p.pilar}</dd>
-      <dt>Público objetivo</dt><dd>{p.segmento}</dd>
-      <dt>CTA</dt><dd>{enlace(p.url) ? <a href={enlace(p.url)} target="_blank" rel="noopener noreferrer">{p.cta} (enlace con UTM)</a> : <>{p.cta}<span className="tscp-subtexto">{p.url}</span></>}</dd>
-      <dt>Por qué esta hora</dt><dd>{p.motivoHorario}</dd>
-      {p.efemeride && <><dt>Fecha señalada</dt><dd>{p.efemeride.nombre}, {fechaLarga(p.efemeride.fecha)}. Valora enlazar el tema.</dd></>}
-    </dl>
-    <ol className="tscp-lista">{p.estructura.map((paso, i) => <li key={i}>{paso}</li>)}</ol>
-    {p.avisos.map(a => <p className="tscp-aviso" key={a}>{a}</p>)}
-    {p.sugerenciaId && <p><a href={`#${p.sugerenciaId}`} onClick={abrirEjemplo}>Ver ejemplo de copy y hashtags</a></p>}
-    {p.referencias.length > 0 && <p className="tscp-ayuda">Inspirado en: {p.referencias.map((id, i) => {
-      const f = catalogo.find(x => x.id === id);
-      return <span key={id}>{i > 0 && ', '}{enlace(f?.url) ? <a href={enlace(f.url)} target="_blank" rel="noopener noreferrer">{f.tipo}</a> : f?.tipo || id}</span>;
-    })}</p>}
-  </article>;
-}
-
-export default function CalendarioTscp({ guia, catalogo = [] }) {
-  const meses = useMemo(() => [...new Set(guia.publicaciones.map(p => p.fecha.slice(0, 7)))], [guia]);
-  const redes = useMemo(() => [...new Set(guia.publicaciones.map(p => p.red))], [guia]);
-  const [indiceMes, setIndiceMes] = useState(0);
-  const [red, setRed] = useState('');
-  const [elegida, setElegida] = useState('');
-  const fichaRef = useRef(null);
-  const elegir = id => {
-    setElegida(id);
-    // En pantallas estrechas la ficha queda debajo del mes.
-    requestAnimationFrame(() => { const ficha = fichaRef.current; if (ficha && ficha.getBoundingClientRect().top > window.innerHeight - 120) ficha.scrollIntoView({ block: 'start' }); });
-  };
-  if (!guia.publicaciones.length) return <p className="tscp-aviso">El período no incluye días con salidas propuestas. Amplía la duración a una semana o más.</p>;
-  const indice = Math.min(indiceMes, meses.length - 1), mes = meses[indice];
-  const visibles = guia.publicaciones.filter(p => p.fecha.startsWith(mes) && (!red || p.red === red));
-  const actual = visibles.find(p => p.id === elegida) || visibles[0];
-  const nombre = `tscp-cronograma-${guia.inicio}`;
-  return <section className="tscp-calendario" aria-label="Cronograma de publicaciones">
-    <div className="tscp-cabecera-resultados">
-      <div><h4>Cronograma · {guia.publicaciones.length} salidas</h4><p className="tscp-ayuda">Horas en {guia.zona}. Al importar el archivo .ics, tu calendario las muestra en tu propia zona.</p></div>
-      <div className="tscp-acciones">
-        <button type="button" className="btn-secundario" onClick={() => descargarArchivo(`${nombre}.csv`, cronogramaCsv(guia), 'text/csv;charset=utf-8')}>Descargar para Excel (CSV)</button>
-        <button type="button" className="btn-secundario" onClick={() => descargarArchivo(`${nombre}.ics`, cronogramaIcs(guia), 'text/calendar;charset=utf-8')}>Descargar para calendario (.ics)</button>
+export default function CalendarioTscp({ guia, piezas, hoy, onAbrir }) {
+  const { idioma, T } = useIdioma();
+  const ESTADO = { pendiente: T('Sin texto', 'No text yet'), borrador: T('Por aprobar', 'Needs approval'), aprobada: T('Aprobada', 'Approved'), publicada: T('Publicada', 'Posted') };
+  const vivas = useMemo(() => activas(piezas), [piezas]);
+  const meses = useMemo(() => [...new Set(vivas.map(p => p.fecha.slice(0, 7)))].sort(), [vivas]);
+  const redes = useMemo(() => [...new Set(vivas.map(p => p.red))], [vivas]);
+  const [mesElegido, setMes] = useState(''), [red, setRed] = useState('');
+  const mes = meses.includes(mesElegido) ? mesElegido : meses.find(m => m >= hoy.slice(0, 7)) || meses.at(-1);
+  if (!mes) return <p className="pl-vacio">{T('El período no incluye publicaciones. Amplía la duración en Estrategia.', 'This period has no posts. Extend the dates in Strategy.')}</p>;
+  const indice = meses.indexOf(mes), visibles = vivas.filter(p => p.fecha.startsWith(mes) && (!red || p.red === red));
+  const archivo = { ...guia, idioma, publicaciones: vivas };
+  const nombre = `tscp-${guia.inicio}`;
+  const nombreMes = new Intl.DateTimeFormat(localeDe(idioma), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${mes}-01`));
+  const nombreZona = new Intl.DateTimeFormat(localeDe(idioma), { timeZone: guia.zona, timeZoneName: 'longGeneric' }).formatToParts(new Date()).find(x => x.type === 'timeZoneName')?.value || guia.zona;
+  return <section className="pl-vista" aria-labelledby="titulo-calendario">
+    <div className="pl-encabezado">
+      <div><h1 id="titulo-calendario" aria-live="polite">{nombreMes}</h1><p>{T('Horas en', 'Times in')} {nombreZona}</p></div>
+      <div className="pl-acciones">
+        <button type="button" className="pl-boton" disabled={!indice} onClick={() => setMes(meses[indice - 1])}>{T('Anterior', 'Previous')}</button>
+        <button type="button" className="pl-boton" disabled={indice === meses.length - 1} onClick={() => setMes(meses[indice + 1])}>{T('Siguiente', 'Next')}</button>
+        <label><span className="pl-oculto">{T('Red', 'Network')}</span><select value={red} onChange={e => setRed(e.target.value)}><option value="">{T('Todas las redes', 'All networks')}</option>{redes.map(r => <option key={r}>{r}</option>)}</select></label>
       </div>
     </div>
-    <div className="tscp-calendario-controles">
-      <div className="tscp-acciones">
-        <button type="button" className="btn-secundario" disabled={!indice} onClick={() => setIndiceMes(indice - 1)}>Mes anterior</button>
-        <strong aria-live="polite">{nombreMes(mes)}</strong>
-        <button type="button" className="btn-secundario" disabled={indice === meses.length - 1} onClick={() => setIndiceMes(indice + 1)}>Mes siguiente</button>
-      </div>
-      <label>Canal<select value={red} onChange={e => setRed(e.target.value)}><option value="">Todos</option>{redes.map(r => <option key={r}>{r}</option>)}</select></label>
+    <div className="pl-mes">
+      {[0, 1, 2, 3, 4, 5, 6].map(i => <span className="pl-mes-cabecera" key={i} aria-hidden="true">{nombreDia(Date.parse(LUNES) + i * DIA, idioma, 'short')}</span>)}
+      {semanasDelMes(mes).flat().map(fecha => {
+        const salidas = visibles.filter(p => p.fecha === fecha);
+        return <div key={fecha} className="pl-dia" data-fuera={!fecha.startsWith(mes) || undefined} data-vacio={!salidas.length || undefined} data-hoy={fecha === hoy || undefined}>
+          <time dateTime={fecha}><span className="pl-dia-numero">{Number(fecha.slice(8))}</span><span className="pl-dia-nombre">{fechaLarga(fecha, idioma)}</span></time>
+          {salidas.map(p => <button type="button" key={p.id} data-red={p.red} data-estado={p.estado} onClick={() => onAbrir(p.id)} aria-label={`${fechaLarga(p.fecha, idioma)}, ${horaLegible(p.hora, idioma)}, ${p.red}, ${p.formato}: ${p.tema}. ${ESTADO[p.estado]}`}>
+            <b>{horaLegible(p.hora, idioma)} {p.red}</b><span>{p.tema}</span>
+          </button>)}
+        </div>;
+      })}
     </div>
-    <div className="tscp-calendario-cuerpo">
-      <div className="tscp-mes">
-        {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(d => <span className="tscp-mes-cabecera" key={d} aria-hidden="true">{d}</span>)}
-        {semanasDelMes(mes).flat().map(fecha => {
-          const salidas = visibles.filter(p => p.fecha === fecha);
-          return <div key={fecha} className={`tscp-dia${fecha.startsWith(mes) ? '' : ' fuera'}${salidas.length ? '' : ' vacio'}`}>
-            <time dateTime={fecha}><span className="tscp-dia-numero">{Number(fecha.slice(8))}</span><span className="tscp-dia-nombre">{fechaLarga(fecha)}</span></time>
-            {salidas.map(p => <button type="button" key={p.id} data-red={p.red} aria-pressed={actual?.id === p.id} onClick={() => elegir(p.id)} aria-label={`${fechaLarga(p.fecha)}, ${p.hora}, ${p.red}, ${p.formato}: ${p.tema}`}>
-              <b>{p.hora} {p.red}</b><span>{p.tema}</span>
-            </button>)}
-          </div>;
-        })}
-      </div>
-      {actual ? <div ref={fichaRef} className="tscp-ficha-lugar"><Detalle p={actual} catalogo={catalogo} /></div> : <p className="tscp-ayuda">No hay salidas de {red} este mes.</p>}
+    <p className="pl-leyenda">{Object.entries(ESTADO).map(([estado, nombre]) => <span key={estado} data-estado={estado}>{nombre}</span>)}</p>
+    <div className="pl-acciones">
+      <button type="button" className="pl-boton" onClick={() => descargarArchivo(`${nombre}.ics`, cronogramaIcs(archivo), 'text/calendar;charset=utf-8')}>{T('Añadir a Google Calendar u Outlook (.ics)', 'Add to Google Calendar or Outlook (.ics)')}</button>
+      <button type="button" className="pl-boton" onClick={() => descargarArchivo(`${nombre}.csv`, cronogramaCsv({ ...archivo, publicaciones: vivas.map(p => ({ ...p, estado: ESTADO[p.estado] })) }), 'text/csv;charset=utf-8')}>{T('Descargar para Excel (.csv)', 'Download for Excel (.csv)')}</button>
     </div>
   </section>;
 }

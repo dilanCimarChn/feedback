@@ -46,6 +46,7 @@ test('una fuente caída no detiene las demás y se declara su estado', async () 
   const fetchImpl = async url => {
     if (String(url).includes('good360.org')) return { ok: true, text: async () => rss };
     if (String(url).includes('nager')) return { ok: true, json: async () => [{ date: '2026-12-25', name: 'Christmas Day', global: true }, { date: '2026-12-26', name: 'Regional', global: false }] };
+    if (String(url).endsWith('/tags/Logistics')) return { ok: true, json: async () => ({ history: [{ uses: '5', accounts: '3' }, { uses: '7', accounts: '2' }] }) };
     throw new Error('secreto del proveedor');
   };
   const r = await recopilarTendenciasAbiertas({ configuracion: { pais: 'US', zona: 'America/New_York', inicio: '2026-12-14', fin: '2026-12-20' } }, { fetchImpl, ahora });
@@ -54,6 +55,7 @@ test('una fuente caída no detiene las demás y se declara su estado', async () 
   assert.equal(estado('Blogs de referentes'), 'Parcial');
   assert.deepEqual(r.feriados, [{ fecha: '2026-12-25', nombre: 'Christmas Day' }]);
   assert.ok(r.fuentes.length && r.fuentes.every(f => f.url === 'https://example.org/a'));
+  assert.deepEqual(r.hashtagsActivos, [{ hashtag: '#Logistics', usos: 12, cuentas: 5 }]);
   assert.ok(!JSON.stringify(r).includes('secreto'));
 });
 

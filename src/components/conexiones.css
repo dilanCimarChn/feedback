@@ -1,0 +1,10 @@
+.tscp-ayuda { color: var(--text-secondary); font-size: .82rem; font-weight: 400; line-height: 1.65; margin: .65rem 0; }
+.tscp-detalle { padding: 1rem 0; border-top: 1px solid var(--border-subtle); }
+.tscp-detalle summary { color: var(--brand-navy); cursor: pointer; font-size: .9rem; font-weight: 650; line-height: 1.5; }
+.tscp-detalle[open] > summary { margin-bottom: 1rem; }
+.tscp-error { margin: 0; padding: 1rem; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; color: #991b1b; font-size: .9rem; line-height: 1.6; }
+.tscp-subtexto { display: block; margin-top: .25rem; color: var(--text-secondary); font-size: .78rem; font-weight: 400; }
+.tscp-conexiones-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 1rem; margin-top: 1rem; }
+.tscp-conexiones-lista > details { border: 1px solid var(--border-subtle); border-radius: 8px; padding: 1rem; min-width: 0; font-size: .83rem; line-height: 1.65; }
+.tscp-conexiones-lista summary { cursor: pointer; }
+.tscp-conexiones-lista code { overflow-wrap: anywhere; }

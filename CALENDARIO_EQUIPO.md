@@ -12,6 +12,17 @@ Las campañas, referencias manuales y hallazgos del radar se comparten mediante 
 
 La generación conserva cada bloque completado e intenta compartir el avance al finalizar, detenerse o fallar. **Continuar bloques pendientes** utiliza las preferencias y marca guardadas con la campaña. No hay ejecución programada con la aplicación cerrada.
 
+## Plan TSCP compartido
+
+En **Compartir con el equipo**, cada persona introduce el código del equipo. Desde entonces el plan, los textos, los estados y los resultados se sincronizan mediante la acción `sincronizar` de `/api/campanas`, en el mismo documento privado.
+
+- Al unirse por primera vez, el plan que ya tenga el equipo sustituye al local. Descarga antes una copia si quieres conservar el tuyo.
+- Los cambios se combinan por publicación: dos personas pueden trabajar a la vez en publicaciones distintas. Si editan la misma, queda el último cambio y no se conserva el anterior.
+- Sin conexión se sigue trabajando en el navegador y se sincroniza con el siguiente cambio o al volver a la ventana.
+- **Descargar una copia** y **Restaurar una copia** permiten guardar el trabajo fuera de la aplicación.
+
+La combinación está en [src/lib/espacio-tscp.js](src/lib/espacio-tscp.js).
+
 ## Configuración del servidor
 
 | Variable | Uso |

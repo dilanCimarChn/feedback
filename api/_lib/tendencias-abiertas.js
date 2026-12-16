@@ -1,4 +1,5 @@
 import { crearCacheAsync, crearLimitador, huella } from './carga.js';
+import { HASHTAGS_MEDIBLES } from '../../src/lib/alcance-tscp.js';
 
 // Fuentes públicas que no exigen clave ni aprobación. Cuentas, canales y feeds comprobados el 14 de diciembre de 2026.
 export const FUENTES_ABIERTAS = {
@@ -53,7 +54,7 @@ const SENSIBLE = /\b(kill\w*|dead|deaths?|died|dies|murder\w*|massacre|drone str
 const DIA = 86400000;
 const VENTANA = 90;
 const cache = crearCacheAsync({ max: 40 });
-const limitar = crearLimitador({ concurrencia: 12, colaMaxima: 200, esperaMs: 9000 });
+const limitar = crearLimitador({ concurrencia: 20, colaMaxima: 300, esperaMs: 9000 });
 const DIAS_SEMANA = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 const redondear = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
 const promedio = valores => valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : 0;
@@ -170,6 +171,14 @@ async function interesWikipedia(tema, ahora, fetchImpl) {
   return antes >= 5 ? Math.round((despues / antes - 1) * 100) : null;
 }
 
+// Mastodon publica sin clave cuántas veces se usó cada hashtag por día durante la última semana.
+async function usosDeHashtag(hashtag, fetchImpl) {
+  const d = await pedir(`https://mastodon.social/api/v1/tags/${encodeURIComponent(hashtag)}`, 'json', fetchImpl);
+  if (!Array.isArray(d?.history)) throw new Error('Respuesta de Mastodon no válida.');
+  const sumar = campo => d.history.reduce((s, h) => s + (Number(h?.[campo]) || 0), 0);
+  return { hashtag: `#${hashtag}`, usos: sumar('uses'), cuentas: sumar('accounts') };
+}
+
 async function leerFeriados(pais, anios, fetchImpl) {
   const listas = await Promise.all(anios.map(a => pedir(`https://date.nager.at/api/v3/PublicHolidays/${a}/${pais}`, 'json', fetchImpl)));
   return listas.flat().filter(f => f?.global && /^\d{4}-\d{2}-\d{2}$/.test(f.date || '')).map(f => ({ fecha: f.date, nombre: limpiar(f.name, 100) }));
@@ -195,10 +204,11 @@ export async function recopilarTendenciasAbiertas({ configuracion }, { fetchImpl
       ...FUENTES_ABIERTAS.blogs.map(f => ({ grupo: 'Blogs de referentes', red: 'Blog', nombre: f.nombre, cargar: async () => leerRss(await pedir(f.url, 'text', fetchImpl)) })),
       ...FUENTES_ABIERTAS.sector.map(f => ({ grupo: 'Medios del sector', red: 'Medio', nombre: f.nombre, cargar: async () => leerRss(await pedir(f.url, 'text', fetchImpl)) })),
     ];
-    const [lecturas, interes, feriados] = await Promise.all([
+    const [lecturas, interes, feriados, etiquetas] = await Promise.all([
       Promise.allSettled(tareas.map(x => x.cargar())),
       Promise.allSettled(TEMAS_SECTOR.map(x => interesWikipedia(x, ahora, fetchImpl))),
       Promise.allSettled([anios.length ? leerFeriados(pais, anios, fetchImpl) : []]),
+      Promise.allSettled(HASHTAGS_MEDIBLES.map(h => usosDeHashtag(h, fetchImpl))),
     ]);
     const items = lecturas.flatMap((r, i) => r.status === 'fulfilled' ? r.value.map(x => ({ indice: null, ...x, organizacion: tareas[i].nombre, red: tareas[i].red || tareas[i].grupo })) : []);
     const estados = [...new Set(tareas.map(x => x.grupo))].map(fuente => {
@@ -210,9 +220,11 @@ export async function recopilarTendenciasAbiertas({ configuracion }, { fetchImpl
     const interesLeido = interes.filter(r => r.status === 'fulfilled' && r.value !== null).length;
     estados.push({ fuente: 'Interés en Wikipedia', estado: interesLeido ? 'Consultada' : 'No disponible', detalle: `Variación de lecturas en inglés de ${interesLeido}/${TEMAS_SECTOR.length} temas: últimos 28 días frente a los 28 anteriores.` });
     estados.push({ fuente: 'Feriados', estado: feriados[0].status === 'fulfilled' ? 'Consultada' : 'No disponible', detalle: feriados[0].status === 'fulfilled' ? `${feriados[0].value.length} feriados nacionales de ${pais}.` : `No se pudieron leer los feriados de ${pais}; revisa las fechas.` });
+    const hashtagsActivos = etiquetas.filter(r => r.status === 'fulfilled').map(r => r.value).sort((a, b) => b.usos - a.usos);
+    estados.push({ fuente: 'Hashtags en Mastodon', estado: hashtagsActivos.length ? 'Consultada' : 'No disponible', detalle: `Uso de ${hashtagsActivos.length}/${HASHTAGS_MEDIBLES.length} hashtags en los últimos siete días.` });
     const analisis = analizarTendencias(items, { zona, ahora, interes: Object.fromEntries(TEMAS_SECTOR.map((x, i) => [x.id, interes[i].status === 'fulfilled' ? interes[i].value : null])) });
-    return { consultado: ahora.toISOString(), ...analisis, fuentes: catalogar(analisis.temas), feriados: feriados[0].status === 'fulfilled' ? feriados[0].value : [], estados,
-      limite: 'Bluesky, YouTube, blogs y medios son observaciones públicas, no mediciones de Instagram, LinkedIn, Facebook ni TikTok. El índice compara cada pieza con el promedio de su propia cuenta (1 = normal).' };
+    return { consultado: ahora.toISOString(), ...analisis, hashtagsActivos, fuentes: catalogar(analisis.temas), feriados: feriados[0].status === 'fulfilled' ? feriados[0].value : [], estados,
+      limite: 'Bluesky, YouTube, blogs y medios son observaciones públicas, no mediciones de Instagram, LinkedIn, Facebook ni TikTok. La actividad de los hashtags se mide en Mastodon. El índice compara cada pieza con el promedio de su propia cuenta (1 = normal).' };
   };
   return cache(huella(['tendencias-abiertas', pais, zona, anios]), consultar, r => r.estados.some(e => e.estado === 'No disponible') ? 60000 : 1800000);
 }

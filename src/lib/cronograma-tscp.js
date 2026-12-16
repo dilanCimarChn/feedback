@@ -1,6 +1,8 @@
 import { enlacesTscp } from './tscp.js';
 import { NOMBRES_DIAS, horarioDelDia, planificarHorarios } from './horarios-tscp.js';
 import { CASOS, EQUIPO, ESTRUCTURA_PILAR, ETAPA_PILAR, IDEAS_TSCP, MEZCLA_MENSUAL } from './ideas-tscp.js';
+import { ESTRUCTURA_PILAR_EN, IDEAS_TSCP_EN } from './ideas-tscp-en.js';
+import { esIngles, nombreDia } from './idioma.js';
 
 const DIA = 86400000;
 const iso = t => new Date(t).toISOString().slice(0, 10);
@@ -9,6 +11,17 @@ const PUBLICO_ALTERNO = { voluntario: 'Voluntarios interesados en colaborar', em
 const SEGMENTOS_RED = {
   LinkedIn: ['ONGs establecidas', 'Redes y coaliciones'], Instagram: ['ONGs pequeñas / grassroots', 'Operadores de primera línea'],
   Facebook: ['ONGs pequeñas / grassroots', 'Redes y coaliciones'], TikTok: ['ONGs pequeñas / grassroots', 'Operadores de primera línea'],
+};
+const EN = {
+  'ONGs establecidas': 'Established nonprofits', 'Redes y coaliciones': 'Networks and coalitions', 'ONGs pequeñas / grassroots': 'Small / grassroots nonprofits', 'Operadores de primera línea': 'Frontline operators',
+  [PUBLICO_ALTERNO.voluntario]: 'Volunteers who want to help', [PUBLICO_ALTERNO.empresa]: 'Companies that want to collaborate',
+  'Necesita un caso real, comprobado y autorizado.': 'Needs a real story, confirmed and approved by the organization.',
+  'Tema propuesto por la IA a partir de las fuentes: comprobar las afirmaciones antes de producir.': 'Topic suggested from sector trends: check the facts before you publish.',
+  'Tema reutilizado: renovar el enfoque con lo aprendido.': 'Repeated topic: refresh the angle with what you have learned.',
+  'Mes 4 o posterior: priorizar los temas y formatos que mejor funcionaron.': 'Month 4 or later: favor the topics and formats that worked best.',
+  'Día Internacional de la Educación': 'International Day of Education', 'Día Internacional de Cero Desechos': 'International Day of Zero Waste', 'Día Mundial de la Salud': 'World Health Day', 'Día de la Tierra': 'Earth Day',
+  'Inicio de la temporada de huracanes del Atlántico': 'Atlantic hurricane season begins', 'Día Mundial de los Refugiados': 'World Refugee Day', 'Día Mundial de la Asistencia Humanitaria': 'World Humanitarian Day',
+  'Día de Concienciación sobre la Pérdida y el Desperdicio de Alimentos': 'Food Loss and Waste Awareness Day', 'Día para la Reducción del Riesgo de Desastres': 'Disaster Risk Reduction Day', 'Día Mundial de la Alimentación': 'World Food Day', 'Día Internacional de los Voluntarios': 'International Volunteer Day',
 };
 const FORMATOS = { Instagram: ['Reel', 'Carousel', 'Story'], LinkedIn: ['Post', 'Carousel'], Facebook: ['Post', 'Carousel'], TikTok: ['Video'] };
 
@@ -45,7 +58,7 @@ function ctaPara(proposito, red, vuelta) {
 
 const mesCampana = (inicio, fecha) => (Number(fecha.slice(0, 4)) - Number(inicio.slice(0, 4))) * 12 + Number(fecha.slice(5, 7)) - Number(inicio.slice(5, 7)) - (fecha.slice(8) < inicio.slice(8) ? 1 : 0);
 
-function moverFeriados(filas, feriados, inicio, fin) {
+function moverFeriados(filas, feriados, inicio, fin, ingles) {
   const nombres = new Map(feriados.map(f => [f.fecha, f.nombre]));
   for (const fila of filas) {
     const feriado = nombres.get(iso(fila.t));
@@ -54,15 +67,15 @@ function moverFeriados(filas, feriados, inicio, fin) {
     const opcion = [0, 1, 2, 3, 4].map(d => lunes + d * DIA)
       .filter(t => t >= inicio && t <= fin && !nombres.has(iso(t)) && !filas.some(f => f.red === fila.red && f.t === t))
       .sort((a, b) => Math.abs(a - fila.t) - Math.abs(b - fila.t))
-      .map(t => ({ t, horario: horarioDelDia(fila.red, new Date(t).getUTCDay(), new Set(filas.filter(f => f.t === t).map(f => f.hora))) })).find(x => x.horario);
-    if (opcion) Object.assign(fila, opcion.horario, { avisos: [`Movida desde el ${iso(fila.t)} por feriado: ${feriado}.`], t: opcion.t });
-    else fila.avisos.push(`Cae en feriado (${feriado}): confirmar si se publica.`);
+      .map(t => ({ t, horario: horarioDelDia(fila.red, new Date(t).getUTCDay(), new Set(filas.filter(f => f.t === t).map(f => f.hora)), ingles ? 'en' : 'es') })).find(x => x.horario);
+    if (opcion) Object.assign(fila, opcion.horario, { avisos: [ingles ? `Moved from ${iso(fila.t)} because of a holiday: ${feriado}.` : `Movida desde el ${iso(fila.t)} por feriado: ${feriado}.`], t: opcion.t });
+    else fila.avisos.push(ingles ? `Falls on a holiday (${feriado}): decide whether to publish.` : `Cae en feriado (${feriado}): confirmar si se publica.`);
   }
 }
 
 // Una idea por día de publicación, adaptada a cada red: reutiliza piezas como pide el paso 6.
 function asignarIdeas(config, fechas, temas, semanaDe) {
-  const base = IDEAS_TSCP[config.objetivoTipo];
+  const base = (esIngles(config.idioma) ? IDEAS_TSCP_EN : IDEAS_TSCP)[config.objetivoTipo];
   const usados = {}, porMes = {}, ideas = new Map();
   for (const t of fechas) {
     const mes = mesCampana(config.inicio, iso(t));
@@ -86,7 +99,8 @@ function asignarIdeas(config, fechas, temas, semanaDe) {
 
 /** Calendario completo: fechas, horas, pilares, etapas y los nueve campos del flujo de marketing (sección 4.4). */
 export function crearCronogramaTscp(config, { temas = [], actividad = {}, feriados = [], segmentos = [] } = {}) {
-  const horarios = planificarHorarios(config.redes, actividad);
+  const ingles = esIngles(config.idioma), L = valor => ingles ? EN[valor] || valor : valor;
+  const horarios = planificarHorarios(config.redes, actividad, config.idioma);
   const inicio = Date.parse(config.inicio), fin = Date.parse(config.fin);
   const primerLunes = inicio - ((new Date(inicio).getUTCDay() + 6) % 7) * DIA;
   const semanaDe = t => Math.floor((t - primerLunes) / (7 * DIA)) + 1;
@@ -95,26 +109,27 @@ export function crearCronogramaTscp(config, { temas = [], actividad = {}, feriad
     const horario = horarios[red].find(x => x.dia === new Date(t).getUTCDay());
     if (horario) salidas.push({ t, red, ...horario, avisos: [] });
   }
-  moverFeriados(salidas, feriados, inicio, fin);
+  moverFeriados(salidas, feriados, inicio, fin, ingles);
   salidas.sort((a, b) => a.t - b.t || a.hora.localeCompare(b.hora) || config.redes.indexOf(a.red) - config.redes.indexOf(b.red));
   const ideas = asignarIdeas(config, [...new Set(salidas.map(f => f.t))], temas, semanaDe);
   const esOng = config.objetivoTipo === 'ong', vueltas = {};
   const filas = salidas.map(f => {
     const idea = ideas.get(f.t), n = vueltas[f.red] = (vueltas[f.red] ?? -1) + 1, fecha = iso(f.t), semana = semanaDe(f.t);
+    const dia = ingles ? nombreDia(fecha, 'en') : f.nombre;
     const proposito = idea.pilar === EQUIPO && idea.mes > 1 ? 'Consideration' : ETAPA_PILAR[idea.pilar];
     const propio = esOng ? null : segmentos.find(s => s.canal === f.red) || segmentos[n % Math.max(segmentos.length, 1)];
     const cta = ctaPara(proposito, f.red, n), id = `${fecha}-${f.red}`;
     return {
-      id, campana: 'NGO Acquisition – Social', fecha, dia: f.nombre, hora: f.hora, horaAlternativa: f.alternativa, zona: config.zona,
-      semana, fechaEstimada: `Wk${semana} – ${f.nombre}`, mes: idea.mes, red: f.red, formato: FORMATOS[f.red][n % FORMATOS[f.red].length],
+      id, campana: 'NGO Acquisition – Social', fecha, dia, hora: f.hora, horaAlternativa: f.alternativa, zona: config.zona,
+      semana, fechaEstimada: `Wk${semana} – ${dia}`, mes: idea.mes, red: f.red, formato: FORMATOS[f.red][n % FORMATOS[f.red].length],
       pilar: idea.pilar, idea: idea.id, tema: idea.tema, mensaje: idea.mensaje, proposito,
-      segmento: esOng ? SEGMENTOS_RED[f.red][n % 2] : propio?.segmento || PUBLICO_ALTERNO[config.objetivoTipo], objetivo: propio?.objetivo || config.objetivo,
-      cta, url: esOng ? enlacesTscp(cta, f.red, id) : 'Pendiente: confirmar enlace de destino con TSCP',
-      estructura: [...ESTRUCTURA_PILAR[idea.pilar]], fuentesTema: idea.fuentes || [], deTendencia: Boolean(idea.deTendencia), efemeride: idea.efemeride || null, motivoHorario: f.motivo,
+      segmento: esOng ? L(SEGMENTOS_RED[f.red][n % 2]) : propio?.segmento || L(PUBLICO_ALTERNO[config.objetivoTipo]), objetivo: propio?.objetivo || config.objetivo,
+      cta, url: enlacesTscp(cta, f.red, id, config.enlaces, esOng),
+      estructura: [...(ingles ? ESTRUCTURA_PILAR_EN : ESTRUCTURA_PILAR)[idea.pilar]], fuentesTema: idea.fuentes || [], deTendencia: Boolean(idea.deTendencia), efemeride: idea.efemeride ? { ...idea.efemeride, nombre: L(idea.efemeride.nombre) } : null, motivoHorario: f.motivo,
       avisos: [...f.avisos, ...(idea.pilar === CASOS ? ['Necesita un caso real, comprobado y autorizado.'] : []),
         ...(idea.deTendencia ? ['Tema propuesto por la IA a partir de las fuentes: comprobar las afirmaciones antes de producir.'] : []),
         ...(idea.repetida ? ['Tema reutilizado: renovar el enfoque con lo aprendido.'] : []),
-        ...(idea.mes > 3 ? ['Mes 4 o posterior: priorizar los temas y formatos que mejor funcionaron.'] : [])],
+        ...(idea.mes > 3 ? ['Mes 4 o posterior: priorizar los temas y formatos que mejor funcionaron.'] : [])].map(L),
     };
   });
   return { horarios, filas };
@@ -127,9 +142,10 @@ const celda = valor => {
 };
 
 export function cronogramaCsv(guia) {
+  const ingles = esIngles(guia.idioma), nombres = ['Campaign', 'Topic', 'Message', 'Purpose', 'Target audience', 'CTA', 'Format', 'Platform', 'Estimated date', 'Week', 'Time', 'Alternate time', 'Time zone', 'Pillar', 'Idea', 'UTM link', 'Why this time', 'Notes', 'Status', 'Copy', 'Hashtags'];
   const columnas = [['Campaña', 'campana'], ['Tema', 'tema'], ['Mensaje', 'mensaje'], ['Propósito', 'proposito'], ['Público objetivo', 'segmento'], ['CTA', 'cta'], ['Formato', 'formato'], ['Plataforma', 'red'], ['Fecha estimada', 'fecha'],
-    ['Semana', 'fechaEstimada'], ['Hora', 'hora'], ['Hora alternativa', 'horaAlternativa'], ['Zona horaria', 'zona'], ['Pilar', 'pilar'], ['Idea', 'idea'], ['Enlace UTM', 'url'], ['Por qué esta hora', 'motivoHorario'], ['Avisos', 'avisos']];
-  return '\uFEFF' + [columnas.map(([nombre]) => celda(nombre)).join(','), ...guia.publicaciones.map(p => columnas.map(([, campo]) => celda(p[campo])).join(','))].join('\r\n');
+    ['Semana', 'fechaEstimada'], ['Hora', 'hora'], ['Hora alternativa', 'horaAlternativa'], ['Zona horaria', 'zona'], ['Pilar', 'pilar'], ['Idea', 'idea'], ['Enlace UTM', 'url'], ['Por qué esta hora', 'motivoHorario'], ['Avisos', 'avisos'], ['Estado', 'estado'], ['Texto', 'texto'], ['Hashtags', 'hashtags']];
+  return '\uFEFF' + [columnas.map(([nombre], i) => celda(ingles ? nombres[i] : nombre)).join(','), ...guia.publicaciones.map(p => columnas.map(([, campo]) => celda(p[campo])).join(','))].join('\r\n');
 }
 
 // Pasa la hora local de la audiencia a UTC para que cada calendario la muestre en su propia zona.
@@ -158,9 +174,10 @@ function plegar(linea) {
 export function cronogramaIcs(guia, ahora = new Date()) {
   const sello = d => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
   const texto = v => String(v ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  const [PROPOSITO, PUBLICO, ENLACE] = esIngles(guia.idioma) ? ['Purpose', 'Audience', 'Link'] : ['Propósito', 'Público', 'Enlace'];
   const eventos = guia.publicaciones.flatMap(p => {
     const desde = horaUtc(p.fecha, p.hora, p.zona);
-    const detalle = [p.mensaje, `Propósito: ${p.proposito}`, `Público: ${p.segmento}`, `CTA: ${p.cta}`, `Enlace: ${p.url}`, ...p.avisos].join('\n');
+    const detalle = [p.texto ? [p.texto, (p.hashtags || []).join(' ')].filter(Boolean).join('\n\n') : p.mensaje, `${PROPOSITO}: ${p.proposito}`, `${PUBLICO}: ${p.segmento}`, `CTA: ${p.cta}`, `${ENLACE}: ${p.url}`, ...p.avisos].join('\n');
     return ['BEGIN:VEVENT', `UID:${p.id}@agente-tscp`, `DTSTAMP:${sello(ahora)}`, `DTSTART:${sello(desde)}`, `DTEND:${sello(new Date(desde.getTime() + 1800000))}`,
       `SUMMARY:${texto(`${p.red} · ${p.formato} · ${p.tema}`)}`, `DESCRIPTION:${texto(detalle)}`, 'END:VEVENT'];
   });
