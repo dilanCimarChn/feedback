@@ -77,125 +77,6 @@ button {
   }
 }
 
-.top-header {
-  border-bottom: 1px solid var(--border-subtle);
-  padding-bottom: 2rem;
-  margin-bottom: 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.top-header-fila {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.5rem;
-}
-
-.brand-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--brand-navy);
-  background: #E2E8F0;
-  padding: 0.3rem 0.75rem;
-  border-radius: 9999px;
-  width: fit-content;
-}
-
-.brand-pill-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--brand-accent);
-}
-
-.top-header h1 {
-  font-size: clamp(1.5rem, 4vw, 2rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.top-header p {
-  color: var(--text-secondary);
-  font-size: 1rem;
-  max-width: 680px;
-  line-height: 1.6;
-}
-
-.tarjeta-marca {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.45rem 0.5rem 0.45rem 0.75rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 9999px;
-  cursor: pointer;
-  box-shadow: var(--shadow-card);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  text-align: left;
-}
-
-.tarjeta-marca:hover {
-  border-color: var(--border-medium);
-  box-shadow: var(--shadow-card-hover);
-}
-
-.muestras-color {
-  display: inline-flex;
-}
-
-.muestras-color span {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid var(--bg-surface);
-  margin-left: -6px;
-  box-shadow: 0 0 0 1px var(--border-subtle);
-}
-
-.muestras-color span:first-child {
-  margin-left: 0;
-}
-
-.tarjeta-marca-texto {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-}
-
-.tarjeta-marca-nombre {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.tarjeta-marca-detalle {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.tarjeta-marca-accion {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #FFFFFF;
-  background: var(--brand-navy);
-  padding: 0.4rem 0.8rem;
-  border-radius: 9999px;
-}
-
 .bienvenida {
   display: flex;
   align-items: center;
@@ -1438,9 +1319,7 @@ button {
 }
 
 [hidden] { display: none !important; }
-.pestanas { display: flex; gap: 8px; border-bottom: 1px solid var(--border-subtle); margin-bottom: 24px; padding-bottom: 12px; }
-.pestanas button, .temas-marca button { border: 1px solid var(--border-medium); background: white; border-radius: 8px; padding: 10px 16px; color: var(--text-secondary); cursor: pointer; font: inherit; }
-.pestanas button[aria-current] { background: var(--brand-navy); color: white; border-color: var(--brand-navy); }
+.temas-marca button { border: 1px solid var(--border-medium); background: white; border-radius: 8px; padding: 10px 16px; color: var(--text-secondary); cursor: pointer; font: inherit; }
 .tendencias { display: grid; gap: 20px; }
 .tendencias .panel-card { padding: 24px; }
 .tendencias p { color: var(--text-secondary); margin: 10px 0; }
@@ -1479,7 +1358,6 @@ button {
 .tendencias td, .tendencias th { padding: 8px; border-bottom: 1px solid var(--border-subtle); }
 @media (max-width: 800px) { .tendencias-filtros, .tendencias-grid { grid-template-columns: 1fr; } }
 
-.pestanas { flex-wrap: wrap; }
 .marketing { display: grid; grid-template-columns:minmax(0,1fr); min-width:0; gap: 24px; }
 .marketing > * { min-width:0; }
 .marketing .panel-card { padding: 26px; }
@@ -1553,7 +1431,7 @@ button {
 .marketing-marca small { margin-top:8px; }
 .marketing-duracion button:disabled { opacity:.6; cursor:wait; }
 
-.marketing-inicio-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin:22px 0 12px; }
+.marketing-inicio-grid { display:grid; align-items:start; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin:22px 0 12px; }
 .marketing-brief textarea { min-height:88px; }
 .marketing-resumen-redes { display:flex; flex-wrap:wrap; gap:10px; margin:20px 0 12px; }
 .marketing-resumen-redes button { display:flex; align-items:center; gap:9px; padding:10px 14px; border:1px solid var(--border-medium); border-radius:9px; background:white; color:var(--text-primary); font:inherit; font-size:12px; cursor:pointer; }
