@@ -1,6 +1,21 @@
-# Agente TSCP · Campaña y diagnóstico
+# Planificador TSCP · Uso de marketing
 
-La pantalla principal implementa los pasos 0 y 1 de las aclaraciones de marketing. Entrega un diagnóstico revisable y una guía orientativa con fechas, propósito y estructura de las piezas. No redacta publicaciones finales, no produce diseños y no envía mensajes. El paso 2 permanece pendiente de definición por marketing.
+La pantalla principal organiza el trabajo semanal del equipo. El diagnóstico y la guía de los pasos 0 y 1 están en **Estrategia**. La herramienta redacta borradores que una persona aprueba; no produce diseños, no publica y no envía mensajes.
+
+## Trabajo semanal
+
+| Pantalla | Para qué sirve |
+| --- | --- |
+| Semana | Siguiente paso y publicaciones de cada día |
+| Calendario | Vista mensual, descarga en CSV y `.ics` con los textos aprobados o en borrador |
+| Resultados | Datos por anotar, hallazgos, prueba de horarios y resumen semanal |
+| Estrategia | Configuración de la campaña, mensaje, segmentos, referentes y guía |
+
+**Redacción.** `POST /api/redactar-pieza` escribe cada publicación según red, formato, público y tono de marca. Parte de lo que ofrece TSCP y no debe afirmar precios, verificación, resultados ni alianzas sin confirmar. Cuando detecta una afirmación de ese tipo lo intenta de nuevo y, si persiste, muestra el aviso «Confirma antes de publicar». Los datos que faltan quedan como huecos entre corchetes y bloquean la aprobación.
+
+**Casos de éxito.** Se entrega una plantilla con los datos que debe aportar el equipo. La IA solo interviene después, para mejorar la redacción de esos hechos.
+
+**Aprendizaje.** Se comparan publicaciones con resultados anotados. Un hallazgo aparece con al menos tres publicaciones por opción y una diferencia del 15 %. «Probar dos horarios» alterna semanas durante ocho semanas. Son diferencias observadas en muestras pequeñas, no pruebas de causa.
 
 ## Paso 0 · Configuración
 
@@ -12,7 +27,7 @@ La duración mínima es un día y la máxima un año, hasta 366 días. Se puede 
 
 El manual PDF admite hasta 2 MiB. Se analiza mediante la ruta de marca existente y se conservan los campos extraídos, nombre y fecha del manual. No se guarda el PDF original en el navegador. Si la misión o el vocabulario no están expresamente indicados, su extracción queda vacía y el equipo los completa o valida.
 
-La configuración y los resultados utilizan `agente-feedback:tscp:v2` en `localStorage`; las campañas y perfiles anteriores permanecen en sus claves. Cambiar la configuración no modifica el diagnóstico ya obtenido: la pantalla y sus descargas conservan la consulta anterior y avisan que hay cambios pendientes.
+La configuración y el diagnóstico utilizan `agente-feedback:tscp:v2` en `localStorage`; los textos, estados y resultados de cada publicación, `agente-feedback:tscp-seguimiento:v1`. Así, preparar un plan nuevo no borra el trabajo hecho. Las campañas y perfiles anteriores permanecen en sus claves. Cambiar la configuración no modifica el diagnóstico ya obtenido: la pantalla y sus descargas conservan la consulta anterior y avisan que hay cambios pendientes.
 
 ## Paso 1 · Diagnóstico
 
@@ -60,7 +75,7 @@ El cronograma aplica estas reglas del flujo:
 - **Apertura con «What is TSCP?»,** la prioridad del paso 9. Después entran los temas que la IA propone a partir de las tendencias y el repertorio de `src/lib/ideas-tscp.js`.
 - **Casos de éxito:** la IA no los propone; quedan marcados hasta contar con un caso real y autorizado.
 
-Los temas de la IA deben citar una fuente consultada y se descartan si prometen gratuidad, costos o garantías. Aun así requieren revisión. Las primeras salidas enlazan un ejemplo de copy por canal; las demás necesitan desarrollo editorial. Se descarga en CSV y en `.ics`. Las fuentes y sus límites están en [REDES_SOCIALES.md](REDES_SOCIALES.md).
+Los temas de la IA deben citar una fuente consultada y se descartan si prometen gratuidad, costos o garantías. Aun así requieren revisión. El texto de cada salida se redacta desde Semana o Calendario. Se descarga en CSV y en `.ics`. Las fuentes y sus límites están en [REDES_SOCIALES.md](REDES_SOCIALES.md).
 
 Los días y horas son un punto de partida: los estudios no coinciden entre sí y ninguno mide la audiencia de TSCP. Tras unas cuatro semanas conviene sustituirlos por las estadísticas propias.
 
@@ -72,9 +87,9 @@ El paso 2 debe aclarar cómo comienza el trabajo después de aprobar el diagnós
 
 **Descargar diagnóstico JSON** conserva configuración, referentes, observaciones, estrategia y guía. **Descargar guía Markdown** prepara una entrega legible con las métricas, fuentes y pendientes. Las descargas corresponden a la consulta mostrada, aunque luego se edite la configuración.
 
-**Conexiones y APIs** consulta `POST /api/estado-apis`: muestra los nombres de variables requeridas, presentes y faltantes del backend activo y la documentación oficial. No devuelve sus valores ni realiza consultas externas. Tener configuración no significa contar con permisos, cuota o acceso comprobados. Para comprobar fuentes se utiliza el radar; Gemini se comprueba al generar el diagnóstico. Si falla, se muestra una causa controlada y se conservan las observaciones.
+**Conexiones y APIs**, dentro de Fuentes, consulta `POST /api/estado-apis`: muestra los nombres de variables requeridas, presentes y faltantes del backend activo y la documentación oficial. No devuelve sus valores ni realiza consultas externas. Tener configuración no significa contar con permisos, cuota o acceso comprobados. Para comprobar fuentes se utiliza el radar; Gemini se comprueba al generar el diagnóstico. Si falla, se muestra una causa controlada y se conservan las observaciones.
 
-**Fuentes y tendencias** conserva Google Trends, YouTube, Instagram por hashtag y las demás fuentes disponibles como apoyo. Una tendencia temática no sustituye el diagnóstico de una organización competidora. **Revisar publicación** permite evaluar material aportado por el equipo; no redacta una pieza desde este flujo.
+**Fuentes y tendencias** conserva Google Trends, YouTube, Instagram por hashtag y las demás fuentes disponibles como apoyo. Una tendencia temática no sustituye el diagnóstico de una organización competidora. **Revisar una pieza** compara una imagen y su texto con la marca; se puede abrir con el texto de una publicación.
 
 Los módulos anteriores de generación y almacenamiento de calendarios se conservan para compatibilidad con datos y APIs existentes; no son la pantalla principal del agente ni se invocan al preparar este diagnóstico. El almacenamiento compartido previo se documenta en [CALENDARIO_EQUIPO.md](CALENDARIO_EQUIPO.md).
 
@@ -82,7 +97,10 @@ Los módulos anteriores de generación y almacenamiento de calendarios se conser
 
 - Modelo y guía: `src/lib/agente-tscp.js`.
 - Cronograma: `src/lib/cronograma-tscp.js`; horarios: `src/lib/horarios-tscp.js`; repertorio: `src/lib/ideas-tscp.js`.
-- Interfaz: `src/components/AgenteTscp.jsx`, `CalendarioTscp.jsx` y `TendenciasTscp.jsx`.
+- Interfaz: `src/components/AgenteTscp.jsx` reúne `SemanaTscp`, `CalendarioTscp`, `ResultadosTscp`, `EstrategiaTscp` y el panel `PiezaTscp`.
+- Idioma: `src/lib/idioma.js` y `useIdioma.js`; repertorio en inglés: `src/lib/ideas-tscp-en.js`.
+- Seguimiento: `src/lib/seguimiento-tscp.js` y `useSeguimientoTscp.js`; aprendizaje: `src/lib/aprendizaje-tscp.js`.
+- Redacción: `POST /api/redactar-pieza`, con reglas en `api/_lib/redaccion-tscp.js`.
 - Endpoint: `POST /api/diagnostico-tscp`, protegido mediante el código de acceso existente.
 - Diagnóstico y validación: `api/_lib/diagnostico-tscp.js`.
 - Identificación inicial: `api/_lib/perfiles-referentes-tscp.js`; referencias temáticas: `api/_lib/referencias-automaticas.js`; tendencias sin claves: `api/_lib/tendencias-abiertas.js`.
