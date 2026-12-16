@@ -5,7 +5,7 @@ import { resolve } from 'path';
 
 cargarEntornoLocal();
 
-const RUTAS_API = ['evaluar', 'analizar-marca', 'tendencias', 'metricas-propias', 'plan-marketing', 'plan-automatico', 'senales-sociales', 'campanas', 'regenerar-publicacion', 'diagnostico-tscp', 'estado-apis'];
+const RUTAS_API = ['evaluar', 'analizar-marca', 'tendencias', 'metricas-propias', 'plan-marketing', 'plan-automatico', 'senales-sociales', 'campanas', 'regenerar-publicacion', 'diagnostico-tscp', 'estado-apis', 'redactar-pieza'];
 
 export default defineConfig(({command,isPreview})=>{
   const apiRemota=command==='serve'&&!isPreview?origenApiDesarrollo(process.env.API_REMOTA_DESARROLLO):'';
