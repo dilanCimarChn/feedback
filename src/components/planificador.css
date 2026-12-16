@@ -1,0 +1,53 @@
+/* Barra superior */
+.barra { background: var(--brand-navy); color: #fff; }
+.barra-interior { display: flex; align-items: center; gap: 8px 28px; max-width: 1160px; margin: 0 auto; padding: 0 1.5rem; }
+.barra-marca { font-size: 1rem; white-space: nowrap; }
+.barra-marca strong { font-weight: 800; }
+.barra nav { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.barra button { padding: 1.05rem .8rem; border: 0; background: none; color: #cbd6e2; font-size: .9rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.barra button:hover { color: #fff; }
+.barra nav button[aria-current] { color: #fff; box-shadow: inset 0 -3px 0 var(--brand-accent); }
+.barra button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.barra-corte { flex: 0 0 1px; margin: 1rem .6rem; background: #43566a; }
+.barra-lado { display: flex; align-items: center; gap: 4px; }
+.barra-lado > button { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
+.barra-idioma { display: flex; border: 1px solid #43566a; border-radius: 6px; overflow: hidden; }
+.barra-idioma button { min-width: 40px; min-height: 34px; padding: .3rem .5rem; font-size: .8rem; }
+.barra-idioma button[aria-pressed="true"] { background: #fff; color: var(--brand-navy); }
+
+/* Piezas comunes */
+.planificador { --red: #475569; display: grid; gap: 20px; min-width: 0; }
+.planificador > *, .pl-vista > * { min-width: 0; }
+.pl-encabezado { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 24px; margin-bottom: 1.4rem; }
+.pl-encabezado h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 800; letter-spacing: -.025em; line-height: 1.15; }
+#titulo-calendario::first-letter { text-transform: uppercase; }
+.pl-encabezado p { margin-top: .25rem; color: var(--text-secondary); }
+.pl-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.planificador label { display: grid; gap: .4rem; align-content: start; min-width: 0; font-size: .875rem; font-weight: 600; }
+.planificador input:not([type="checkbox"], [type="radio"], [type="file"]), .planificador select, .planificador textarea { width: 100%; min-width: 0; min-height: 42px; padding: .55rem .7rem; border: 1px solid var(--border-medium); border-radius: 6px; background: #fff; color: var(--text-primary); font: inherit; font-weight: 400; line-height: 1.5; }
+.planificador textarea { resize: vertical; }
+.planificador small { color: var(--text-secondary); font-size: .78rem; font-weight: 400; line-height: 1.45; }
+.planificador summary { padding: .55rem 0; font-size: .92rem; font-weight: 600; cursor: pointer; }
+.planificador fieldset { min-width: 0; border: 0; }
+.planificador a:not(.pl-boton) { color: var(--border-focus); text-underline-offset: .18em; }
+.planificador :is(button, a, summary, input, select, textarea, .pl-tabla):focus-visible, .pl-archivo:focus-within { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.planificador :disabled { cursor: not-allowed; }
+.pl-principal, .planificador .pl-boton { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: .5rem 1rem; border: 1px solid var(--border-medium); border-radius: 6px; background: #fff; color: var(--text-primary); font-size: .9rem; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+.planificador .pl-boton:hover { border-color: var(--text-muted); }
+.pl-principal { border-color: var(--brand-navy); background: var(--brand-navy); color: #fff; }
+.pl-principal:hover { background: var(--brand-navy-hover); }
+.pl-principal:disabled, .planificador .pl-boton:disabled { opacity: .5; }
+.pl-enlace { padding: .35rem 0; border: 0; background: none; color: var(--border-focus); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.pl-archivo { position: relative; overflow: hidden; }
+.pl-archivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pl-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pl-error, .pl-aviso { padding: .8rem 1rem; border-radius: 6px; font-size: .92rem; }
+.pl-error { background: var(--status-error-bg); color: var(--status-error-text); }
+.pl-aviso { background: var(--status-warn-bg); color: var(--status-warn-text); }
+.pl-progreso { color: var(--text-secondary); font-size: .92rem; }
+.pl-tenue { color: var(--text-secondary); font-size: .85rem; }
+.pl-vacio { max-width: 56ch; padding: 2rem 0; color: var(--text-secondary); font-size: 1.05rem; }
+.pl-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.pl-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+[data-red="LinkedIn"] { --red: #0a5aa8; } [data-red="Instagram"] { --red: #a8246e; } [data-red="Facebook"] { --red: #3d45b5; } [data-red="TikTok"] { --red: #0b6b68; }
+b[data-red] { color: var(--red); font-weight: 700; }
