@@ -9,17 +9,24 @@ import {
   normalizarConfiguracion
 } from './lib/configuracion';
 import { registrarSolicitudCodigo } from './lib/api';
+import { guardarIdioma, idiomaInicial } from './lib/idioma';
+import { ContextoIdioma } from './lib/useIdioma';
+import './components/planificador.css';
 
-const EXIGENCIA = { flexible: 'Flexible', equilibrado: 'Equilibrado', estricto: 'Estricto' };
+const VISTAS = ['semana', 'calendario', 'resultados', 'estrategia'];
 const FormularioPublicacion = lazy(() => import('./components/FormularioPublicacion'));
 const ConfiguracionModal = lazy(() => import('./components/ConfiguracionModal'));
 const Tendencias = lazy(() => import('./components/Tendencias'));
+const ConexionesApis = lazy(() => import('./components/ConexionesApis'));
 const AgenteTscp = lazy(() => import('./components/AgenteTscp'));
 
 export default function App() {
-  const [pantalla, setPantalla] = useState('tscp');
-  const [visitadas,setVisitadas]=useState(['tscp']);
+  const [pantalla, setPantalla] = useState('semana');
+  const [visitadas,setVisitadas]=useState(['semana']);
   useEffect(()=>{setVisitadas(v=>v.includes(pantalla)?v:[...v,pantalla]);},[pantalla]);
+  const [idioma, setIdioma] = useState(idiomaInicial);
+  const T = (es, en) => idioma === 'en' ? en : es;
+  useEffect(() => { document.documentElement.lang = idioma; document.title = T('Planificador TSCP', 'TSCP Planner'); }, [idioma]); // eslint-disable-line react-hooks/exhaustive-deps
   const [borrador, setBorrador] = useState(null);
   const [contextoMarketing, setContextoMarketing] = useState(null);
   const [configGuardada, setConfigGuardada] = useState(() => cargarConfiguracion());
@@ -70,41 +77,30 @@ export default function App() {
     if (mensaje) setResultado(null);
   };
 
+  const ir = destino => { setPantalla(destino); window.scrollTo(0, 0); };
+  const planificador = VISTAS.includes(pantalla);
+  const cambiarIdioma = nuevo => { setIdioma(nuevo); guardarIdioma(nuevo); };
+  const pestanas = [['semana', T('Semana', 'This week')], ['calendario', T('Calendario', 'Calendar')], ['resultados', T('Resultados', 'Results')], ['estrategia', T('Estrategia', 'Strategy')]];
+  const herramientas = [['revision', T('Revisar una pieza', 'Check a post')], ['tendencias', T('Fuentes', 'Sources')]];
+  const boton = ([id, nombre]) => <button type="button" key={id} aria-current={pantalla === id ? 'page' : undefined} onClick={() => ir(id)}>{nombre}</button>;
+
   return (
-    <div className="app-container">
-      <header className="top-header">
-        <div className="top-header-fila">
-          <div className="brand-pill">
-            <span className="brand-pill-dot"></span>
-            <span>Agente TSCP</span>
-          </div>
-          <button type="button" className="tarjeta-marca" onClick={() => setModalAbierto(true)}>
-            {configurado ? (
-              <>
-                <span className="muestras-color">
-                  {perfil.colores.slice(0, 5).map((c, i) => (
-                    <span key={i} style={{ background: c.hex }} />
-                  ))}
-                </span>
-                <span className="tarjeta-marca-texto">
-                  <span className="tarjeta-marca-nombre">{perfil.nombre || 'Mi marca'}</span>
-                  <span className="tarjeta-marca-detalle">Revisión {EXIGENCIA[comportamiento.exigencia]?.toLowerCase()}</span>
-                </span>
-              </>
-            ) : (
-              <span className="tarjeta-marca-texto">
-                <span className="tarjeta-marca-nombre">Sin marca configurada</span>
-              </span>
-            )}
-            <span className="tarjeta-marca-accion">
-              <Icono nombre="ajustes" tamano={16} />
-              Configurar
-            </span>
-          </button>
+    <ContextoIdioma.Provider value={idioma}>
+    <header className="barra">
+      <div className="barra-interior">
+        <p className="barra-marca"><strong>TSCP</strong> {T('Planificador', 'Planner')}</p>
+        <nav aria-label={T('Pantallas', 'Screens')}>{pestanas.map(boton)}<span className="barra-corte" aria-hidden="true" />{herramientas.map(boton)}</nav>
+        <div className="barra-lado">
+          <button type="button" onClick={() => setModalAbierto(true)}>{configurado && perfil.nombre ? perfil.nombre : T('Marca', 'Brand')}</button>
+          <div className="barra-idioma" role="group" aria-label={T('Idioma', 'Language')}>{[['en', 'English'], ['es', 'Español']].map(([codigo, nombre]) => <button type="button" key={codigo} lang={codigo} aria-pressed={idioma === codigo} aria-label={nombre} onClick={() => cambiarIdioma(codigo)}>{codigo.toUpperCase()}</button>)}</div>
         </div>
-        <h1>{pantalla === 'tscp' ? 'Una campaña clara empieza con un buen diagnóstico.' : pantalla === 'tendencias' ? 'Explora referencias para tu diagnóstico' : 'Revisa tus publicaciones antes de publicarlas'}</h1>
-        <p>{pantalla === 'tscp' ? 'Define el objetivo, reutiliza tu marca y prepara una guía para trabajar con marketing.' : pantalla === 'tendencias' ? 'Consulta las fuentes disponibles y revisa su relación con la campaña.' : 'Sube tu pieza y su texto para revisar su coherencia con la marca.'}</p>
-      </header>
+      </div>
+    </header>
+    <div className="app-container">
+      {!planificador && <div className="pl-encabezado"><div>
+        <h1>{pantalla === 'tendencias' ? T('Fuentes y tendencias', 'Sources and trends') : T('Revisa una pieza antes de publicarla', 'Check a post before it goes out')}</h1>
+        <p>{pantalla === 'tendencias' ? T('Busca referencias y llévalas a tu estrategia.', 'Find references and bring them into your strategy.') : T('Sube la imagen y el texto para comprobar que respetan la marca.', 'Upload the image and text to check they follow the brand.')}{idioma === 'en' && ' This screen is in Spanish for now.'}</p>
+      </div></div>}
 
       {!configurado && pantalla === 'revision' && (
         <div className="bienvenida">
@@ -124,25 +120,19 @@ export default function App() {
         </div>
       )}
 
-      {import.meta.env.DEV&&<p className="marketing-nota" role="status">{import.meta.env.API_REMOTA_DESARROLLO
-        ? 'Modo local conectado a producción: las consultas y campañas usan el mismo servidor que la web.'
-        : 'Modo local independiente: las conexiones usan las variables configuradas en este equipo.'}</p>}
-      <nav className="pestanas" aria-label="Pantallas">
-        <button type="button" aria-current={pantalla === 'tscp' ? 'page' : undefined} onClick={() => setPantalla('tscp')}>Campaña y diagnóstico</button>
-        <button type="button" aria-current={pantalla === 'revision' ? 'page' : undefined} onClick={() => setPantalla('revision')}>Revisar publicación</button>
-        <button type="button" aria-current={pantalla === 'tendencias' ? 'page' : undefined} onClick={() => setPantalla('tendencias')}>Fuentes y tendencias</button>
-      </nav>
-      <div hidden={pantalla !== 'tscp'}>
-        <Suspense fallback={<p role="status">Cargando agente TSCP…</p>}>
-          <AgenteTscp perfil={perfil} comportamiento={comportamiento} contexto={contextoMarketing} onConfigurar={() => setModalAbierto(true)} onActualizarMarca={nuevoPerfil => handleGuardar({ perfil: nuevoPerfil, comportamiento })} />
+      {import.meta.env.DEV && import.meta.env.API_REMOTA_DESARROLLO && <p className="marketing-nota" role="status">Modo local conectado a producción: las consultas y campañas usan el mismo servidor que la web.</p>}
+      <main hidden={!planificador}>
+        <Suspense fallback={<p role="status">{T('Cargando…', 'Loading…')}</p>}>
+          <AgenteTscp vista={planificador ? pantalla : 'semana'} onVista={ir} perfil={perfil} comportamiento={comportamiento} contexto={contextoMarketing} onConfigurar={() => setModalAbierto(true)} onActualizarMarca={nuevoPerfil => handleGuardar({ perfil: nuevoPerfil, comportamiento })} onRevisarTexto={texto => { setBorrador({ texto, id: Date.now() }); setResultado(null); setError(null); ir('revision'); }} />
         </Suspense>
-      </div>
+      </main>
       <div hidden={pantalla !== 'tendencias'}>
         {visitadas.includes('tendencias')&&<Suspense fallback={<p role="status">Cargando fuentes…</p>}>
-        <Tendencias perfil={perfil} onPlanificar={entrada => { const contexto=typeof entrada==='string'?{texto:entrada}:entrada; if (contexto?.texto?.trim()||contexto?.referencias?.length) setContextoMarketing({...contexto,id:Date.now()}); setPantalla('tscp'); }} onUsar={texto => { setBorrador({ texto, id: Date.now() }); setPantalla('revision'); setResultado(null); setError(null); }} />
+        <Tendencias perfil={perfil} onPlanificar={entrada => { const contexto=typeof entrada==='string'?{texto:entrada}:entrada; if (contexto?.texto?.trim()||contexto?.referencias?.length) setContextoMarketing({...contexto,id:Date.now()}); setPantalla('estrategia'); }} onUsar={texto => { setBorrador({ texto, id: Date.now() }); setPantalla('revision'); setResultado(null); setError(null); }} />
+        <ConexionesApis />
         </Suspense>}
       </div>
-      <main className="main-grid" hidden={pantalla !== 'revision'}>
+      <div className="main-grid" hidden={pantalla !== 'revision'}>
         <section aria-label="Publicación a revisar">
           {visitadas.includes('revision')&&<Suspense fallback={<p role="status">Cargando revisión…</p>}><FormularioPublicacion
             borrador={borrador}
@@ -160,7 +150,7 @@ export default function App() {
         <section aria-label="Resultado de la revisión">
           <ResultadoFeedback resultado={resultado} error={error} cargando={cargando} />
         </section>
-      </main>
+      </div>
 
       {modalAbierto && (
         <Suspense fallback={<p role="status">Cargando configuración…</p>}>
@@ -181,10 +171,11 @@ export default function App() {
           onCancelar={() => responderCodigo(null)}
         />
       )}
-      <footer className="pie-informativo" aria-label="Enlaces informativos">
-        <a href="/privacidad">Política de privacidad</a>
-        <a href="/eliminacion-de-datos">Eliminación de datos</a>
+      <footer className="pie-informativo" aria-label={T('Enlaces informativos', 'Information links')}>
+        <a href="/privacidad">{T('Política de privacidad', 'Privacy policy')}</a>
+        <a href="/eliminacion-de-datos">{T('Eliminación de datos', 'Data deletion')}</a>
       </footer>
     </div>
+    </ContextoIdioma.Provider>
   );
 }

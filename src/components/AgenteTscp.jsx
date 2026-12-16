@@ -3,49 +3,31 @@ import { llamarApi } from '../lib/api';
 import { leerComoDataUrl } from '../lib/archivos';
 import { descargarArchivo } from '../lib/marketing';
 import { useGuardadoDiferido } from '../lib/useGuardadoDiferido';
-import ConexionesApis from './ConexionesApis';
-import SugerenciasTscp from './SugerenciasTscp';
-import FrecuenciaTscp from './FrecuenciaTscp';
-import ApoyoTscp from './ApoyoTscp';
-import TendenciasTscp from './TendenciasTscp';
+import { useSeguimientoTscp } from '../lib/useSeguimientoTscp';
+import { useIdioma } from '../lib/useIdioma';
+import { OBJETIVOS_TSCP, OBJETIVOS_TSCP_EN, crearConfiguracionTscp, validarConfiguracionTscp, crearReferentesTscp, crearGuiaTscp, exportarGuiaTscp } from '../lib/agente-tscp';
+import { enlacePublico, enlacesTscp } from '../lib/tscp';
+import { combinar, hoyEn, lunesDe, nuevaPieza, sanearSeguimiento, sumarDias } from '../lib/seguimiento-tscp';
+import { aplicarHallazgo, aprender, probarHoras } from '../lib/aprendizaje-tscp';
+import SemanaTscp from './SemanaTscp';
 import CalendarioTscp from './CalendarioTscp';
-import { REDES_TSCP, OBJETIVOS_TSCP, crearConfiguracionTscp, validarConfiguracionTscp, crearReferentesTscp, crearGuiaTscp, exportarGuiaTscp } from '../lib/agente-tscp';
-import './agente-tscp.css';
+import ResultadosTscp from './ResultadosTscp';
+import EstrategiaTscp from './EstrategiaTscp';
+import ConfiguracionTscp from './ConfiguracionTscp';
+import InicioTscp from './InicioTscp';
+import EquipoTscp from './EquipoTscp';
+import PiezaTscp from './PiezaTscp';
 
 const CLAVE = 'agente-feedback:tscp:v2';
-const UNIDADES = { dias: 'días', semanas: 'semanas', meses: 'meses' };
 
 function leerGuardado() {
   try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; }
   catch { return {}; }
 }
 
-function texto(valor, alternativa = 'Pendiente') {
-  if (typeof valor === 'string') return valor.trim() || alternativa;
-  if (Array.isArray(valor)) return valor.map(v => texto(v, '')).filter(Boolean).join(' · ') || alternativa;
-  if (valor && typeof valor === 'object') return texto(valor.texto || valor.descripcion || valor.nombre || valor.estado, alternativa);
-  return alternativa;
-}
-
-function numero(valor, decimales = 0) {
-  if (valor === null || valor === undefined || valor === '' || !Number.isFinite(Number(valor))) return 'No disponible';
-  return new Intl.NumberFormat('es', { maximumFractionDigits: decimales }).format(Number(valor));
-}
-
 function enlaceSeguro(valor) {
   try { const url = new URL(valor); return ['https:', 'http:'].includes(url.protocol) ? url.href : null; }
   catch { return null; }
-}
-
-function fechaConsulta(valor) {
-  if (!valor || !Number.isFinite(Date.parse(valor))) return 'Fecha no informada';
-  return new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(valor));
-}
-
-function referentesConMetricas(canal) {
-  if (Number.isInteger(canal.referentesConMetricas)) return canal.referentesConMetricas;
-  const tieneNumero = valor => typeof valor === 'number' && Number.isFinite(valor);
-  return (canal.referentes || []).filter(ref => tieneNumero(ref.seguidores) || (ref.publicaciones || []).some(p => ['likes', 'comentarios', 'compartidos', 'reacciones'].some(k => tieneNumero(p[k])))).length;
 }
 
 function fusionarReferencias(actuales, resueltas, canales) {
@@ -73,56 +55,34 @@ function fusionarReferencias(actuales, resueltas, canales) {
   return resultado;
 }
 
-function Fuentes({ fuentes, catalogo = [] }) {
-  const lista = Array.isArray(fuentes) ? fuentes : fuentes ? [fuentes] : [];
-  if (!lista.length) return <span className="tscp-ayuda">Sin fuente vinculada</span>;
-  return <ul className="tscp-fuentes">{lista.map((dato, indice) => {
-    const fuente = typeof dato === 'string' ? catalogo.find(item => item.id === dato) || dato : dato;
-    const url = enlaceSeguro(typeof fuente === 'string' ? fuente : fuente?.url);
-    const titulo = typeof fuente === 'string' ? fuente : texto(fuente?.titulo || fuente?.nombre || fuente?.fuente || fuente?.tipo || fuente?.origen, `Fuente ${indice + 1}`);
-    return <li key={`${url || titulo}-${indice}`}>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{titulo}</a> : titulo}{fuente && typeof fuente === 'object' && <span className="tscp-subtexto">{texto(fuente.tipo || fuente.origen, 'Fuente por clasificar')} · {fechaConsulta(fuente.fecha || fuente.consultado)}</span>}</li>;
-  })}</ul>;
-}
-
-function Tabla({ titulo, children, id }) {
-  return <div className="tscp-tabla-grupo"><h4 className="tscp-titulo-tabla">{titulo}</h4><div className="tscp-tabla" tabIndex={0} role="region" aria-label={titulo} id={id}><table><caption className="tscp-solo-lector">{titulo}</caption>{children}</table></div></div>;
-}
-
-function Lista({ valores }) {
-  const lista = Array.isArray(valores) ? valores : valores ? [valores] : [];
-  return lista.length ? <ul className="tscp-lista">{lista.map((valor, indice) => <li key={indice}>{texto(valor)}</li>)}</ul> : <p className="tscp-ayuda">Sin observaciones adicionales.</p>;
-}
-
-function PublicacionesMuestra({ publicaciones }) {
-  if (!Array.isArray(publicaciones) || !publicaciones.length) return null;
-  return <details className="tscp-muestra"><summary>Ver publicaciones de la muestra · {publicaciones.length}</summary><ul className="tscp-publicaciones">{publicaciones.map((publicacion, indice) => {
-    const url = enlaceSeguro(publicacion.url);
-    return <li key={`${publicacion.url || indice}`}>
-      {url ? <a href={url} target="_blank" rel="noopener noreferrer">Abrir publicación {indice + 1}</a> : <strong>Publicación {indice + 1} · enlace no disponible</strong>}
-      <span className="tscp-subtexto">{fechaConsulta(publicacion.fecha)} · {texto(publicacion.formato, 'Formato no informado')}</span>
-      <p>{texto(publicacion.texto, 'Texto no disponible; no se atribuye contenido a este enlace.')}</p>
-      <dl><dt>Likes</dt><dd>{numero(publicacion.likes)}</dd><dt>Reacciones</dt><dd>{numero(publicacion.reacciones)}</dd><dt>Comentarios</dt><dd>{numero(publicacion.comentarios)}</dd><dt>Compartidos</dt><dd>{numero(publicacion.compartidos)}</dd></dl>
-      <span className="tscp-subtexto">Procedencia: {texto(publicacion.procedencia, 'No informada')}</span>
-    </li>;
-  })}</ul></details>;
-}
-
-export default function AgenteTscp({ perfil = {}, comportamiento = {}, contexto, onConfigurar, onActualizarMarca }) {
+export default function AgenteTscp({ vista, onVista, perfil = {}, comportamiento = {}, contexto, onConfigurar, onActualizarMarca, onRevisarTexto }) {
+  const { idioma, T } = useIdioma();
+  const idiomaCampana = T('Español', 'English');
   const [guardado] = useState(leerGuardado);
-  const [configuracion, setConfiguracion] = useState(() => crearConfiguracionTscp(perfil, guardado.configuracion || {}));
+  const [configuracion, setConfiguracion] = useState(() => crearConfiguracionTscp(perfil, guardado.configuracion || {}, null, idiomaCampana));
   const [referentes, setReferentes] = useState(() => Array.isArray(guardado.referentes) ? guardado.referentes : crearReferentesTscp());
   const [diagnostico, setDiagnostico] = useState(() => Array.isArray(guardado.diagnostico?.canales) ? guardado.diagnostico : null);
   const [contextoDiagnostico, setContextoDiagnostico] = useState(guardado.contextoDiagnostico || null);
+  const [planActualizado, setPlanActualizado] = useState(guardado.planActualizado || guardado.diagnostico?.consultado || '');
   const [borradoresMetricas, setBorradoresMetricas] = useState(guardado.borradoresMetricas || {});
-  const [ocupado, setOcupado] = useState(false);
-  const [leyendoManual, setLeyendoManual] = useState(false);
-  const [error, setError] = useState('');
-  const [avisoManual, setAvisoManual] = useState('');
-  const [avisoGuardado, setAvisoGuardado] = useState('');
-  const resultadoRef = useRef(null);
-  const enCurso = useRef(false);
-  const perfilAnterior = useRef(perfil);
+  const [ocupado, setOcupado] = useState(false), [leyendoManual, setLeyendoManual] = useState(false);
+  const [error, setError] = useState(''), [aviso, setAviso] = useState(''), [avisoManual, setAvisoManual] = useState(''), [errorGuardado, setErrorGuardado] = useState(false);
+  const [abierta, setAbierta] = useState(null), [redactando, setRedactando] = useState(null), [lote, setLote] = useState(null), [errorPieza, setErrorPieza] = useState({}), [avisosTexto, setAvisosTexto] = useState({});
+  const [hoy, setHoy] = useState(() => hoyEn(configuracion.zona));
+  const enCurso = useRef(false), detener = useRef(false), perfilAnterior = useRef(perfil);
   const bloqueado = ocupado || leyendoManual;
+
+  const tienePlan = Boolean(contextoDiagnostico?.configuracion);
+  const plan = useMemo(() => tienePlan ? { configuracion, referentes, diagnostico, contextoDiagnostico, actualizado: planActualizado || new Date(0).toISOString() } : null, [tienePlan, configuracion, referentes, diagnostico, contextoDiagnostico, planActualizado]);
+  const recibirPlan = recibido => {
+    if (!recibido?.configuracion || !recibido.contextoDiagnostico?.configuracion) return;
+    setConfiguracion(crearConfiguracionTscp(perfil, recibido.configuracion));
+    if (Array.isArray(recibido.referentes)) setReferentes(recibido.referentes);
+    setDiagnostico(Array.isArray(recibido.diagnostico?.canales) ? recibido.diagnostico : null);
+    setContextoDiagnostico(recibido.contextoDiagnostico);
+    setPlanActualizado(recibido.actualizado);
+  };
+  const { seguimiento, setSeguimiento, cambiar, restaurar, equipo, sincronizar, dejarDeCompartir, errorGuardado: errorSeguimiento } = useSeguimientoTscp({ plan, onPlan: recibirPlan });
 
   useEffect(() => {
     const anterior = crearConfiguracionTscp(perfilAnterior.current);
@@ -136,34 +96,48 @@ export default function AgenteTscp({ perfil = {}, comportamiento = {}, contexto,
     });
   }, [perfil]);
 
+  useEffect(() => { setAviso(''); }, [vista]);
+  // Antes de crear el plan, el idioma de las publicaciones sigue al de la pantalla.
+  useEffect(() => {
+    if (tienePlan) return;
+    setConfiguracion(c => ({ ...crearConfiguracionTscp(perfil, {}, null, idiomaCampana), inicio: c.inicio }));
+  }, [idiomaCampana, tienePlan]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Una pestaña abierta varios días debe mostrar el día correcto.
+  useEffect(() => {
+    const revisar = () => setHoy(hoyEn(configuracion.zona));
+    revisar();
+    const reloj = setInterval(revisar, 60000);
+    return () => clearInterval(reloj);
+  }, [configuracion.zona]);
+
   const perfilSolicitud = useMemo(() => ({
     nombre: perfil.nombre || 'TSCP', descripcion: perfil.descripcion || '', mision: perfil.mision || '', publico: perfil.publico || '',
     tono: perfil.tono || '', colores: perfil.colores || [], tipografias: perfil.tipografias || {},
     estilo_visual: perfil.estilo_visual || '', palabras_clave: perfil.palabras_clave || [],
     palabras_prohibidas: perfil.palabras_prohibidas || [], vocabulario_aprobado: perfil.vocabulario_aprobado || [], instrucciones: comportamiento.instrucciones || '',
   }), [perfil, comportamiento.instrucciones]);
-  const firmaActual = JSON.stringify({ configuracion, referentes, perfil: perfilSolicitud });
-  const cambiado = Boolean(diagnostico && (contextoDiagnostico?.firma !== firmaActual || Object.keys(borradoresMetricas).some(id => referentes.some(ref => ref.id === id && configuracion.redes.includes(ref.canal)))));
-  const datosGuardar = useMemo(() => ({ configuracion, referentes, diagnostico, contextoDiagnostico, borradoresMetricas }), [configuracion, referentes, diagnostico, contextoDiagnostico, borradoresMetricas]);
-  useGuardadoDiferido(CLAVE, datosGuardar, mensaje => setAvisoGuardado(mensaje ? 'No se pudo guardar en este navegador. Descarga el diagnóstico para conservarlo.' : ''));
+  const firmaActual = JSON.stringify({ configuracion, referentes });
+  const cambiado = Boolean(tienePlan && contextoDiagnostico.firma !== firmaActual);
+  const datosGuardar = useMemo(() => ({ configuracion, referentes, diagnostico, contextoDiagnostico, borradoresMetricas, planActualizado }), [configuracion, referentes, diagnostico, contextoDiagnostico, borradoresMetricas, planActualizado]);
+  useGuardadoDiferido(CLAVE, datosGuardar, mensaje => setErrorGuardado(Boolean(mensaje)));
 
   let rango = null;
   try { rango = validarConfiguracionTscp(configuracion); } catch { /* Se informa el detalle al enviar. */ }
+  const configPlan = contextoDiagnostico?.configuracion;
   const guia = useMemo(() => {
-    if (!diagnostico || !contextoDiagnostico) return null;
-    try { return crearGuiaTscp(contextoDiagnostico.configuracion, diagnostico); }
+    if (!tienePlan) return null;
+    try { return crearGuiaTscp(configPlan, diagnostico || {}); }
     catch { return null; }
-  }, [diagnostico, contextoDiagnostico]);
-  const canalesElegidos = REDES_TSCP.filter(canal => configuracion.redes.includes(canal));
-  const actualizar = (campo, valor) => setConfiguracion(actual => ({ ...actual, [campo]: valor, ...(['mision', 'vocabulario'].includes(campo) ? { marcaConfirmada: false } : {}) }));
-  const actualizarReferente = (id, campo, valor) => setReferentes(actuales => actuales.map(ref => ref.id === id ? { ...ref, [campo]: valor, ...(['url', 'cuenta', 'paginaId', 'nombre'].includes(campo) ? { identificacion: null } : {}) } : ref));
+  }, [tienePlan, configPlan, diagnostico]);
+  const piezas = useMemo(() => guia ? combinar(guia.publicaciones, seguimiento).map(p => /^https:/.test(p.url || '') ? p : { ...p, url: enlacesTscp(p.cta, p.red, p.id, configPlan.enlaces, configPlan.objetivoTipo === 'ong') }) : [], [guia, seguimiento, configPlan]);
+  const lunesActual = lunesDe(hoy);
+  const fechas = piezas.map(p => p.fecha), semanas = { primero: lunesDe(fechas[0] || hoy), ultimo: lunesDe(fechas.at(-1) || hoy) };
+  const [lunesElegido, setLunes] = useState('');
+  const lunes = lunesElegido || (lunesActual < semanas.primero ? semanas.primero : lunesActual > semanas.ultimo ? semanas.ultimo : lunesActual);
+  const pieza = piezas.find(p => p.id === abierta);
+  const piezasRef = useRef(piezas); piezasRef.current = piezas;
 
-  const agregarReferente = canal => setReferentes(actuales => {
-    if (actuales.filter(ref => ref.canal === canal).length >= 3) return actuales;
-    return [...actuales, { id: crypto.randomUUID(), canal, nombre: '', url: '', cuenta: '', paginaId: '', seguidores: null, publicaciones: [], fechaConsulta: '', periodoDias: 30 }];
-  });
-
-  const prepararReferentes = () => referentes.filter(ref => configuracion.redes.includes(ref.canal)).map(ref => {
+  const prepararReferentes = redes => referentes.filter(ref => redes.includes(ref.canal)).map(ref => {
     if (!Object.hasOwn(borradoresMetricas, ref.id)) return ref;
     let publicaciones;
     try { publicaciones = JSON.parse(borradoresMetricas[ref.id] || '[]'); }
@@ -172,33 +146,46 @@ export default function AgenteTscp({ perfil = {}, comportamiento = {}, contexto,
     return { ...ref, publicaciones };
   }).filter(ref => ref.nombre?.trim() || ref.url?.trim() || ref.cuenta?.trim() || ref.paginaId?.trim());
 
-  const generar = async evento => {
-    evento.preventDefault();
+  const generar = async (entrada = configuracion) => {
     if (enCurso.current) return;
-    setError('');
+    setError(''); setAviso('');
     try {
-      validarConfiguracionTscp(configuracion);
-      const referencias = prepararReferentes();
+      validarConfiguracionTscp(entrada);
+      const referencias = prepararReferentes(entrada.redes);
       const referenciasGuardadas = referentes.map(ref => referencias.find(preparada => preparada.id === ref.id) || ref);
-      const snapshot = JSON.parse(JSON.stringify({ configuracion, referentes: referencias, perfil: perfilSolicitud }));
-      snapshot.firma = JSON.stringify({ configuracion, referentes: referenciasGuardadas, perfil: perfilSolicitud });
+      const snapshot = JSON.parse(JSON.stringify({ configuracion: entrada, referentes: referencias, perfil: perfilSolicitud }));
+      const firmar = refs => JSON.stringify({ configuracion: entrada, referentes: refs });
+      snapshot.firma = firmar(referenciasGuardadas);
       enCurso.current = true;
       setOcupado(true);
       setReferentes(referenciasGuardadas);
       setBorradoresMetricas(actuales => Object.fromEntries(Object.entries(actuales).filter(([id]) => !referencias.some(ref => ref.id === id))));
+      // El plan se puede usar de inmediato; las tendencias y las ideas de la IA lo completan al llegar.
+      setContextoDiagnostico(snapshot);
+      setPlanActualizado(new Date().toISOString());
       const respuesta = await llamarApi('/api/diagnostico-tscp', { configuracion: snapshot.configuracion, perfil: snapshot.perfil, referentes: snapshot.referentes });
-      if (!respuesta || !Array.isArray(respuesta.canales)) throw new Error('El diagnóstico no llegó completo. Puedes volver a intentarlo con la misma configuración.');
+      if (!respuesta || !Array.isArray(respuesta.canales)) throw new Error('incompleta');
+      const completo = { ...snapshot };
       if (Array.isArray(respuesta.referenciasResueltas)) {
-        const actualizadas = fusionarReferencias(referenciasGuardadas, respuesta.referenciasResueltas, snapshot.configuracion.redes);
-        snapshot.referentes = actualizadas.filter(ref => snapshot.configuracion.redes.includes(ref.canal));
-        snapshot.firma = JSON.stringify({ configuracion: snapshot.configuracion, referentes: actualizadas, perfil: snapshot.perfil });
+        const actualizadas = fusionarReferencias(referenciasGuardadas, respuesta.referenciasResueltas, entrada.redes);
+        completo.referentes = actualizadas.filter(ref => entrada.redes.includes(ref.canal));
+        completo.firma = firmar(actualizadas);
         setReferentes(actualizadas);
       }
       setDiagnostico(respuesta);
-      setContextoDiagnostico(snapshot);
-      requestAnimationFrame(() => resultadoRef.current?.focus());
-    } catch (fallo) { setError(fallo.message || 'No se pudo preparar el diagnóstico.'); }
-    finally { enCurso.current = false; setOcupado(false); }
+      setContextoDiagnostico(previo => ({ ...completo, configuracion: { ...completo.configuracion, enlaces: previo?.configuracion?.enlaces || completo.configuracion.enlaces } }));
+      setPlanActualizado(new Date().toISOString());
+      setAviso(T('El plan ya incluye lo que está publicando el sector.', 'Your plan now includes what the sector is posting about.'));
+    } catch (fallo) {
+      setError(enCurso.current ? T('El plan está listo, pero no se pudieron añadir las tendencias. Vuelve a intentarlo desde Estrategia.', 'Your plan is ready, but sector trends couldn’t be added. Try again from Strategy.') + (idioma === 'es' ? ` ${fallo.message}` : '') : T(fallo.message, 'Check the campaign details: some field is missing or not valid.'));
+    } finally { enCurso.current = false; setOcupado(false); }
+  };
+
+  const crearPlan = datos => {
+    const objetivo = T(OBJETIVOS_TSCP, OBJETIVOS_TSCP_EN)[datos.objetivoTipo];
+    const nueva = { ...configuracion, ...datos, objetivo, idioma: idiomaCampana };
+    setConfiguracion(nueva); setLunes(''); onVista('semana');
+    generar(nueva);
   };
 
   const analizarManual = async evento => {
@@ -206,8 +193,8 @@ export default function AgenteTscp({ perfil = {}, comportamiento = {}, contexto,
     evento.target.value = '';
     if (!archivo || bloqueado) return;
     setError(''); setAvisoManual('');
-    if ((!archivo.type && !/\.pdf$/i.test(archivo.name)) || (archivo.type && archivo.type !== 'application/pdf')) return setError('Selecciona un manual en PDF.');
-    if (archivo.size > 2 * 1024 * 1024) return setError('El manual debe pesar hasta 2 MB. Usa las páginas de misión, identidad y tono.');
+    if ((!archivo.type && !/\.pdf$/i.test(archivo.name)) || (archivo.type && archivo.type !== 'application/pdf')) return setError(T('Selecciona un manual en PDF.', 'Choose a PDF file.'));
+    if (archivo.size > 2 * 1024 * 1024) return setError(T('El manual debe pesar hasta 2 MB. Usa las páginas de misión, identidad y tono.', 'The guide can be up to 2 MB. Use the mission, identity and tone pages.'));
     setLeyendoManual(true);
     try {
       const documento = await leerComoDataUrl(archivo);
@@ -219,109 +206,101 @@ export default function AgenteTscp({ perfil = {}, comportamiento = {}, contexto,
       const guardado = await onActualizarMarca?.(actualizado);
       if (guardado === false) throw new Error('Se analizó el manual, pero no se pudo guardar la marca. Vuelve a intentarlo.');
       setConfiguracion(actual => ({ ...actual, mision: aprendido.mision || aprendido.descripcion || actual.mision, vocabulario: aprendido.vocabulario_aprobado?.length ? aprendido.vocabulario_aprobado : aprendido.palabras_clave?.length ? aprendido.palabras_clave : actual.vocabulario, manual, marcaConfirmada: false }));
-      setAvisoManual('Manual analizado. Revisa la misión y el vocabulario antes de confirmarlos.');
-    } catch (fallo) { setError(fallo.message || 'No se pudo analizar el manual.'); }
+      setAvisoManual(T('Manual leído. Revisa la misión y las palabras antes de confirmarlas.', 'Guide read. Review the mission and brand words before confirming.'));
+    } catch (fallo) { setError(T(fallo.message || 'No se pudo leer el manual.', 'The guide couldn’t be read. Try again.')); }
     finally { setLeyendoManual(false); }
   };
 
-  const exportar = tipo => {
-    if (!diagnostico || !contextoDiagnostico || !guia) return;
-    const nombre = `tscp-${contextoDiagnostico.configuracion.inicio}`;
-    if (tipo === 'json') descargarArchivo(`${nombre}.json`, JSON.stringify({ version: 2, configuracion: contextoDiagnostico.configuracion, referentes: contextoDiagnostico.referentes, diagnostico, guia }, null, 2), 'application/json');
-    else descargarArchivo(`${nombre}.md`, exportarGuiaTscp(contextoDiagnostico.configuracion, diagnostico, guia), 'text/markdown;charset=utf-8');
+  const guardarEnlace = (destino, valor) => {
+    const url = enlacePublico(valor);
+    if (!url || !destino) return false;
+    const poner = c => ({ ...c, enlaces: { ...c.enlaces, [destino]: url } });
+    const nueva = poner(configuracion);
+    setConfiguracion(nueva);
+    setContextoDiagnostico(c => ({ ...c, configuracion: poner(c.configuracion), firma: cambiado ? c.firma : JSON.stringify({ configuracion: nueva, referentes }) }));
+    setPlanActualizado(new Date().toISOString());
+    return true;
   };
 
-  const nombreReferente = id => (contextoDiagnostico?.referentes || referentes).find(ref => ref.id === id)?.nombre || id || 'Referente por confirmar';
-  return <section className="agente-tscp" aria-label="Campaña y diagnóstico TSCP">
-    <form className="panel-card tscp-panel" onSubmit={generar}>
-      <h3>Paso 0 · Configura la campaña</h3>
-      <fieldset className="tscp-formulario" disabled={bloqueado}>
-        <legend className="tscp-solo-lector">Configuración de la campaña</legend>
-        <div className="tscp-campos-iniciales">
-          <label>Destinatario<select aria-label="Destinatario" value={configuracion.objetivoTipo} onChange={e => setConfiguracion(actual => ({ ...actual, objetivoTipo: e.target.value, objetivo: !actual.objetivo.trim() || actual.objetivo === OBJETIVOS_TSCP[actual.objetivoTipo] ? OBJETIVOS_TSCP[e.target.value] : actual.objetivo }))}><option value="ong">ONG</option><option value="voluntario">Voluntario</option><option value="empresa">Empresa</option></select></label>
-          <label>Objetivo de la campaña<textarea aria-label="Objetivo de la campaña" required maxLength={1200} value={configuracion.objetivo} onChange={e => actualizar('objetivo', e.target.value)} placeholder="Qué quieres conseguir y con qué público" rows={2} /></label>
-          <label>Fecha de inicio<input aria-label="Fecha de inicio" required type="date" min="2020-01-01" max="2100-12-31" value={configuracion.inicio} onChange={e => actualizar('inicio', e.target.value)} /></label>
-          <div className="tscp-duracion"><label>Duración<input aria-label="Duración" required type="number" min="1" max={configuracion.unidad === 'meses' ? 12 : configuracion.unidad === 'semanas' ? 52 : 366} value={configuracion.cantidad} onChange={e => actualizar('cantidad', e.target.value === '' ? '' : Number(e.target.value))} /></label><label><span className="tscp-solo-lector">Unidad de duración</span><select aria-label="Unidad de duración" value={configuracion.unidad} onChange={e => actualizar('unidad', e.target.value)}>{Object.entries(UNIDADES).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></label></div>
-        </div>
-        <p className="tscp-ayuda">De 1 a 366 días.{rango && ` Período: ${configuracion.inicio} → ${rango.fin} · ${rango.dias} días.`} Revisa que el objetivo corresponda al destinatario elegido.</p>
-        <fieldset className="tscp-canales"><legend>Canales de la campaña</legend>{REDES_TSCP.map(canal => <label key={canal}><input type="checkbox" checked={configuracion.redes.includes(canal)} onChange={e => actualizar('redes', REDES_TSCP.filter(red => red === canal ? e.target.checked : configuracion.redes.includes(red)))} />{canal}</label>)}</fieldset>
+  const pedirTexto = async (p, opciones = {}) => {
+    const logrados = aprender(piezas).mejores.filter(x => x.red === p.red && x.id !== p.id && x.texto).map(x => x.texto.slice(0, 900));
+    const r = await llamarApi('/api/redactar-pieza', { configuracion: { idioma: configPlan.idioma, mision: configPlan.mision, vocabulario: configPlan.vocabulario, lenguajes: configPlan.lenguajes }, perfil: { tono: perfil.tono, emojis: perfil.emojis, palabras_prohibidas: perfil.palabras_prohibidas, hashtags: perfil.hashtags },
+      pieza: { red: p.red, formato: p.formato, tema: p.tema, mensaje: p.mensaje, pilar: p.pilar, proposito: p.proposito, segmento: p.segmento, cta: p.cta, estructura: p.estructura, efemeride: p.efemeride, nota: p.nota }, textoActual: p.texto, logrados, ...opciones });
+    if (!r?.texto) throw new Error('incompleta');
+    cambiar(p, { texto: r.texto, hashtags: r.hashtags || [], ...(r.visual ? { visual: r.visual } : {}), ...(r.textoAlternativo ? { textoAlternativo: r.textoAlternativo } : {}) });
+    const previo = { texto: p.texto, hashtags: p.hashtags, visual: p.visual || '', textoAlternativo: p.textoAlternativo || '' };
+    setAvisosTexto(a => ({ ...a, [p.id]: { porConfirmar: r.porConfirmar, ...(p.texto?.trim() ? { anterior: p.texto, deshacer: () => { cambiar(p, previo); setAvisosTexto(x => ({ ...x, [p.id]: undefined })); } } : {}) } }));
+  };
+  const mensajeRedaccion = fallo => T(fallo.message === 'incompleta' ? 'La propuesta llegó incompleta. Vuelve a intentarlo.' : fallo.message, fallo.status === 429 ? 'The AI quota is busy. Wait a minute and try again.' : 'The draft didn’t arrive. Your text is safe; try again.');
+  const redactar = async (p, opciones) => {
+    if (redactando) return;
+    setRedactando(p.id); setErrorPieza({});
+    try { await pedirTexto(p, opciones); }
+    catch (fallo) { setErrorPieza({ [p.id]: mensajeRedaccion(fallo) }); }
+    finally { setRedactando(null); }
+  };
+  // Una a una: se ve el avance, se puede detener y una cuota agotada no pierde lo anterior.
+  const redactarTodas = async lista => {
+    if (redactando) return;
+    detener.current = false; setError(''); setAviso('');
+    let hechas = 0;
+    try {
+      for (const p of lista) {
+        if (detener.current) break;
+        if (piezasRef.current.find(x => x.id === p.id)?.texto.trim()) continue; // Alguien la escribió mientras tanto.
+        setLote({ hechas, total: lista.length, tema: p.tema }); setRedactando(p.id);
+        await pedirTexto(p);
+        hechas++;
+      }
+      setAviso(T(`${hechas} borradores listos para revisar.`, `${hechas} drafts ready to review.`));
+    } catch (fallo) { setError(`${T(`Se redactaron ${hechas} de ${lista.length}.`, `${hechas} of ${lista.length} were written.`)} ${mensajeRedaccion(fallo)}`); }
+    finally { setLote(null); setRedactando(null); }
+  };
 
-        <details className="tscp-detalle"><summary>Marca, lenguaje y contexto · {perfil.nombre || 'TSCP'}</summary>
-          <p className="tscp-ayuda">Partimos del perfil de marca guardado. Revisa estos datos para esta campaña.</p>
-          <div className="tscp-grid-dos"><label>Misión<textarea aria-label="Misión" maxLength={3000} value={configuracion.mision || ''} onChange={e => actualizar('mision', e.target.value)} placeholder="Qué hace TSCP, para quién y por qué" /></label><label>Vocabulario de la marca<textarea aria-label="Vocabulario de la marca" maxLength={2000} value={(configuracion.vocabulario || []).join('\n')} onChange={e => actualizar('vocabulario', e.target.value.split('\n'))} placeholder="Una palabra o expresión por línea" /></label></div>
-          <div className="tscp-grid-dos">{canalesElegidos.map(canal => <label key={canal}>Lenguaje en {canal}<input maxLength={500} value={configuracion.lenguajes?.[canal] || ''} onChange={e => actualizar('lenguajes', { ...configuracion.lenguajes, [canal]: e.target.value })} placeholder="Tono, estilo y forma de dirigirse al público" /></label>)}</div>
-          <div className="tscp-grid-tres"><label>Idioma<input maxLength={80} value={configuracion.idioma || ''} onChange={e => actualizar('idioma', e.target.value)} /></label><label>País de referencia<select value={configuracion.pais} onChange={e => actualizar('pais', e.target.value)}>{[['US', 'Estados Unidos'], ['BO', 'Bolivia'], ['AR', 'Argentina'], ['CL', 'Chile'], ['CO', 'Colombia'], ['MX', 'México'], ['PE', 'Perú'], ['ES', 'España'], ['CA', 'Canadá'], ['GB', 'Reino Unido'], ['BR', 'Brasil'], ['DE', 'Alemania'], ['FR', 'Francia'], ['IN', 'India'], ['AU', 'Australia'], ['ZA', 'Sudáfrica'], ['KE', 'Kenia']].map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}</select></label><label>Zona horaria<input required maxLength={80} value={configuracion.zona || ''} onChange={e => actualizar('zona', e.target.value)} placeholder="America/New_York" /></label></div>
-          <div className="tscp-manual"><div><strong>Manual de marca</strong><p>{configuracion.manual?.nombre ? `${configuracion.manual.nombre} · ${configuracion.manual.analizado ? 'Analizado' : 'Pendiente de analizar'}` : 'No hay un manual registrado en esta campaña.'}</p></div><div className="tscp-acciones">{onActualizarMarca && <label className="tscp-archivo">{leyendoManual ? 'Analizando manual…' : 'Analizar manual PDF'}<input disabled={bloqueado} type="file" accept="application/pdf,.pdf" onChange={analizarManual} /></label>}{onConfigurar && <button type="button" className="btn-secundario" onClick={onConfigurar}>Editar perfil de marca</button>}</div></div>
-          <p className="tscp-ayuda">PDF de hasta 2 MB. Se conserva la identidad extraída y el nombre del manual; el archivo no se guarda en este navegador.</p>
-          {avisoManual && <p role="status">{avisoManual}</p>}
-          <label className="tscp-confirmacion"><input type="checkbox" checked={Boolean(configuracion.marcaConfirmada)} onChange={e => actualizar('marcaConfirmada', e.target.checked)} />He revisado la misión y el vocabulario de esta campaña.</label>
-        </details>
+  const agregar = datos => {
+    const nueva = nuevaPieza({ ...datos, zona: configPlan.zona, objetivo: configPlan.objetivo });
+    cambiar(nueva, { estado: 'pendiente' });
+    setLunes(lunesDe(nueva.fecha)); setAbierta(nueva.id);
+  };
 
-        <details className="tscp-detalle"><summary>Referentes para el diagnóstico · hasta 3 por canal</summary>
-          <p className="tscp-ayuda">Good360 y TechSoup son candidatos propuestos por Marketing. Al preparar el diagnóstico se buscan sus perfiles y otras referencias con las fuentes disponibles. Puedes ajustar los resultados o aportar datos del equipo.</p>
-          {canalesElegidos.map(canal => {
-            const lista = referentes.filter(ref => ref.canal === canal);
-            return <fieldset className="tscp-referentes" key={canal}><legend>{canal} · {lista.length}/3 candidatos</legend>
-              {lista.map((ref, indice) => <div className="tscp-referente" key={ref.id}>
-                <div className="tscp-grid-tres"><label>Referente {indice + 1}<input maxLength={160} value={ref.nombre || ''} onChange={e => actualizarReferente(ref.id, 'nombre', e.target.value)} placeholder="Nombre por confirmar" /></label><label>Enlace del perfil<input type="url" maxLength={1000} value={ref.url || ''} onChange={e => actualizarReferente(ref.id, 'url', e.target.value)} placeholder="https://…" /></label>{canal === 'Facebook' ? <label>ID de página, si lo tienes<input maxLength={100} value={ref.paginaId || ''} onChange={e => actualizarReferente(ref.id, 'paginaId', e.target.value)} /></label> : <label>Cuenta, si la conoces<input maxLength={120} value={ref.cuenta || ''} onChange={e => actualizarReferente(ref.id, 'cuenta', e.target.value)} placeholder="Sin @ ni URL" /></label>}</div>
-                {ref.identificacion?.sustituye && <p className="tscp-ayuda">Alternativa a {ref.identificacion.sustituye}: {texto(ref.identificacion.motivo, 'Se propone otra organización con perfil localizado.')}</p>}
-                <details className="tscp-datos-manuales"><summary>Añadir observaciones del equipo (opcional)</summary><p className="tscp-ayuda">Estos datos se identificarán como aportados por el equipo. Usa la fecha en que observaste la cuenta; no sustituyen una consulta del proveedor.</p><div className="tscp-grid-dos"><label>Seguidores observados<input type="number" min="0" step="1" value={ref.seguidores ?? ''} onChange={e => actualizarReferente(ref.id, 'seguidores', e.target.value === '' ? null : Number(e.target.value))} /></label><label>Fecha de observación<input type="date" value={(ref.fechaConsulta || '').slice(0, 10)} onChange={e => actualizarReferente(ref.id, 'fechaConsulta', e.target.value)} /></label></div><label>Publicaciones observadas (JSON)<textarea aria-label="Publicaciones observadas (JSON)" className="tscp-json" value={borradoresMetricas[ref.id] ?? (ref.publicaciones?.length ? JSON.stringify(ref.publicaciones, null, 2) : '')} onChange={e => setBorradoresMetricas(actuales => ({ ...actuales, [ref.id]: e.target.value }))} placeholder={'[{"fecha":"AAAA-MM-DD","url":"https://…","reacciones":12,"comentarios":3,"compartidos":1,"cta":"Learn more","formato":"Carrusel"}]'} spellCheck={false} /></label></details>
-                <button type="button" className="btn-texto tscp-quitar" onClick={() => setReferentes(actuales => actuales.filter(item => item.id !== ref.id))} aria-label={`Quitar ${ref.nombre || `referente ${indice + 1}`} de ${canal}`}>Quitar referente</button>
-              </div>)}
-              {lista.length < 3 && <button type="button" className="btn-secundario" onClick={() => agregarReferente(canal)}>Añadir {lista.length === 2 ? 'tercer ' : ''}referente de {canal}</button>}
-            </fieldset>;
-          })}
-        </details>
+  const descargar = tipo => {
+    const nombre = `tscp-${configPlan.inicio}`;
+    if (tipo === 'json') descargarArchivo(`${nombre}.json`, JSON.stringify({ version: 3, plan, seguimiento }, null, 2), 'application/json');
+    else descargarArchivo(`${nombre}.md`, exportarGuiaTscp(configPlan, diagnostico || {}, guia), 'text/markdown;charset=utf-8');
+  };
+  const restaurarCopia = copia => {
+    const recibido = sanearSeguimiento(copia?.seguimiento);
+    if (!copia?.plan?.contextoDiagnostico?.configuracion && !Object.keys(recibido).length) throw new Error('copia');
+    if (copia.plan) { validarConfiguracionTscp(copia.plan.contextoDiagnostico.configuracion); recibirPlan({ ...copia.plan, actualizado: new Date().toISOString() }); }
+    restaurar(recibido);
+    return Object.keys(recibido).length;
+  };
 
-        {contexto?.referencias?.length > 0 && <details className="tscp-detalle"><summary>Referencias de inspiración recibidas · {contexto.referencias.length}</summary><p className="tscp-ayuda">Estos enlaces vienen de Fuentes y tendencias. Son inspiración para revisar con el equipo; no sustituyen los perfiles ni las métricas del diagnóstico de referentes.</p><Fuentes fuentes={contexto.referencias} /></details>}
-        <div className="tscp-pie-formulario"><div><strong>Paso 1 · Diagnóstico y guía orientativa</strong><p className="tscp-ayuda">Revisamos los referentes disponibles y proponemos segmentación, mensaje y estructura de trabajo.</p></div><button type="submit" className="btn-guardar">{ocupado ? 'Preparando diagnóstico…' : 'Preparar diagnóstico y guía'}</button></div>
-      </fieldset>
-    </form>
+  if (!tienePlan) return <div className="planificador"><InicioTscp key={idioma} configuracion={configuracion} onCrear={crearPlan} uniendose={equipo.estado === 'sincronizando'}
+    onUnirse={async () => { const espacio = await sincronizar(); if (espacio && !espacio.plan) setError(T('Tu equipo todavía no ha compartido un plan. Crea uno y compártelo desde Estrategia.', 'Your team hasn’t shared a plan yet. Create one and share it from Strategy.')); }}
+    errorEquipo={error || (equipo.error && T(equipo.error, 'Couldn’t open the team plan. Check the team code or ask your administrator.'))} /></div>;
 
-    {(error || avisoGuardado) && <p className="tscp-error" role="alert">{error || avisoGuardado}</p>}
-    {ocupado && <p className="tscp-estado" role="status">Reuniendo tendencias del sector y preparando el cronograma. Puede tardar hasta un minuto.</p>}
+  return <div className="planificador">
+    {ocupado && <p className="pl-progreso" role="status">{T('Revisando qué publica el sector. Puedes empezar a trabajar; tarda menos de un minuto.', 'Checking what the sector is posting. You can start working; this takes under a minute.')}</p>}
+    {aviso && !ocupado && <p className="pl-progreso" role="status">{aviso} <button type="button" className="pl-enlace" onClick={() => setAviso('')}>{T('Cerrar', 'Dismiss')}</button></p>}
+    {error && <p className="pl-error" role="alert">{error} <button type="button" className="pl-enlace" onClick={() => setError('')}>{T('Cerrar', 'Dismiss')}</button></p>}
+    {(errorGuardado || errorSeguimiento) && <p className="pl-error" role="alert">{T('Este navegador no puede guardar más. Descarga una copia desde Estrategia.', 'This browser can’t save any more. Download a backup from Strategy.')}</p>}
+    {!guia && <p className="pl-error" role="alert">{T('Revisa los datos de la campaña en Estrategia y actualiza el plan.', 'Check the campaign details in Strategy and update the plan.')}</p>}
 
-    {diagnostico && <section className="panel-card tscp-panel tscp-resultados" ref={resultadoRef} tabIndex={-1} aria-label="Resultado del diagnóstico">
-      <div className="tscp-cabecera-resultados"><div><h3>Paso 1 · Diagnóstico de la campaña</h3><p className="tscp-ayuda">{fechaConsulta(diagnostico.consultado)} · {contextoDiagnostico?.configuracion.inicio}{guia?.fin && ` → ${guia.fin}`}</p><p className="tscp-ayuda"><strong>Guía estratégica:</strong> {texto(diagnostico.estadoGuia, 'Pendiente de validación')}</p></div><div className="tscp-acciones"><button type="button" className="btn-secundario" disabled={!guia} onClick={() => exportar('json')}>Descargar diagnóstico JSON</button><button type="button" className="btn-secundario" disabled={!guia} onClick={() => exportar('markdown')}>Descargar guía Markdown</button></div></div>
-      {diagnostico.estadoGuia === 'Pendiente' && <p className="tscp-aviso" role="status">La guía estratégica está pendiente. {diagnostico.falloGuia?.causa || 'Puedes revisar los datos y volver a intentarlo.'} Se conservan las observaciones disponibles. El cronograma usa los temas del flujo de marketing, sin las ideas de la IA.</p>}
-      {!guia && <p className="tscp-aviso" role="status">No se pudo recuperar una configuración válida para esta guía. Revisa la campaña y prepara nuevamente el diagnóstico.</p>}
-      {cambiado && <p className="tscp-aviso" role="status">La configuración cambió. Este diagnóstico y sus descargas conservan los datos de la consulta anterior; vuelve a prepararlo para aplicar los cambios.</p>}
-      <div className="tscp-estados">{diagnostico.canales.map(canal => <p key={canal.canal}>
-        <strong>{canal.canal}</strong>
-        <span>{canal.estado === 'Pendiente' && diagnostico.apoyo?.fuentes?.length ? 'Apoyo temático disponible' : texto(canal.estado)}</span>
-        <small>{canal.referentesIdentificados ?? canal.referentesSeleccionados ?? (canal.referentes || []).filter(ref => ref.url).length}/3 perfiles localizados · {canal.candidatos ?? (canal.referentes || []).length} candidatos</small>
-        <small>{referentesConMetricas(canal)} perfiles con métricas disponibles. {texto(canal.detalle || canal.limite, 'Los enlaces localizados y las métricas leídas se comprueban por separado.')}</small>
-      </p>)}</div>
-      <TendenciasTscp tendencias={diagnostico.tendencias} />
-      <ApoyoTscp apoyo={diagnostico.apoyo} />
-      <Tabla titulo="Referentes y métricas disponibles">
-        <thead><tr><th scope="col">Canal y referente</th><th scope="col">Seguidores</th><th scope="col">Publicaciones / semana</th><th scope="col">Reacciones medias</th><th scope="col">Estado y fuentes</th></tr></thead>
-        <tbody>{diagnostico.canales.flatMap(canal => (canal.referentes?.length ? canal.referentes : [{ id: `${canal.canal}-pendiente`, nombre: 'Referentes pendientes', estado: canal.estado }]).map((ref, indice) => <tr key={`${canal.canal}-${ref.id || indice}`}>
-          <th scope="row">{canal.canal}<span className="tscp-subtexto">{enlaceSeguro(ref.url) ? <a href={enlaceSeguro(ref.url)} target="_blank" rel="noopener noreferrer">{texto(ref.nombre, nombreReferente(ref.id))}</a> : texto(ref.nombre, nombreReferente(ref.id))}</span>{ref.identificacion && <span className="tscp-subtexto">{texto(ref.identificacion.estado, 'Perfil localizado')} · {texto(ref.identificacion.origen, 'Origen por confirmar')}</span>}{ref.identificacion?.sustituye && <span className="tscp-subtexto">Alternativa a {ref.identificacion.sustituye}: {texto(ref.identificacion.motivo, 'Perfil de otra organización localizado.')}</span>}<PublicacionesMuestra publicaciones={ref.publicaciones} /></th>
-          <td>{numero(ref.seguidores)}<span className="tscp-subtexto">{texto(ref.procedenciaSeguidores, 'Sin procedencia informada')}</span></td>
-          <td>{numero(ref.publicacionesPorSemana, 1)}{ref.resumen?.frecuencia?.muestra > 0 && <span className="tscp-subtexto">Muestra: {ref.resumen.frecuencia.muestra} publicaciones con fecha</span>}</td>
-          <td>{numero(ref.reaccionesPromedio, 1)}</td>
-          <td><strong>{texto(ref.estado, canal.estado)}</strong><details className="tscp-alcance"><summary>Alcance y fuentes</summary>{ref.detalle && <p className="tscp-ayuda">{ref.detalle}</p>}{ref.identificacion && <p className="tscp-ayuda">Identificación: {enlaceSeguro(ref.identificacion.url) ? <a href={enlaceSeguro(ref.identificacion.url)} target="_blank" rel="noopener noreferrer">{texto(ref.identificacion.origen)}</a> : texto(ref.identificacion.origen)} · {fechaConsulta(ref.identificacion.consultado)}</p>}<p className="tscp-ayuda">{texto(ref.limite, 'Frecuencia y reacciones describen la muestra disponible.')}</p>{(ref.fechaConsulta || ref.consultado) && <p className="tscp-ayuda">Observación: {fechaConsulta(ref.fechaConsulta || ref.consultado)}</p>}<Fuentes fuentes={ref.fuentes} catalogo={diagnostico.fuentes} /></details></td>
-        </tr>))}</tbody>
-      </Tabla>
-      <p className="tscp-ayuda">“No disponible” significa que falta una lectura o una observación válida; no significa cero. Una muestra de publicaciones no representa toda la actividad de la cuenta ni garantiza rendimiento.</p>
-
-      <Tabla titulo="Benchmark de contenido y llamados a la acción"><thead><tr><th scope="col">Referente y canal</th><th scope="col">Contenido y criterio de CTA</th><th scope="col">Recomendación para TSCP</th><th scope="col">Evidencia y límites</th></tr></thead><tbody>{(diagnostico.benchmark || []).length ? diagnostico.benchmark.map((fila, indice) => <tr key={`${fila.referenteId}-${fila.canal}-${indice}`}><th scope="row">{nombreReferente(fila.referenteId)}<span className="tscp-subtexto">{fila.canal}</span></th><td>{texto(fila.tipoContenido)}<p><strong>CTA / criterio:</strong> {texto(fila.cta, 'Sin CTA observado')}</p></td><td>{texto(fila.recomendacion)}<span className="tscp-subtexto">{texto(fila.estado, 'Propuesta por validar')}</span></td><td><Fuentes fuentes={fila.fuentes} catalogo={diagnostico.fuentes} /><p className="tscp-ayuda">{texto(fila.limite, 'Validar pertinencia para esta campaña.')}</p></td></tr>) : <tr><td colSpan={4}>Benchmark pendiente: confirma perfiles o incorpora observaciones con fuente.</td></tr>}</tbody></Tabla>
-
-      <Tabla titulo="Segmentos, necesidades y objetivos propuestos"><thead><tr><th scope="col">Segmento</th><th scope="col">Necesidad</th><th scope="col">Objetivo</th><th scope="col">Canal y tono</th></tr></thead><tbody>{(diagnostico.segmentos || []).length ? diagnostico.segmentos.map((fila, indice) => <tr key={`${fila.segmento}-${indice}`}><th scope="row">{texto(fila.segmento)}</th><td>{texto(fila.necesidad)}</td><td>{texto(fila.objetivo)}</td><td>{texto(fila.canal)}<span className="tscp-subtexto">{texto(fila.tono)}</span></td></tr>) : <tr><td colSpan={4}>Segmentación pendiente de diagnóstico y revisión con Marketing.</td></tr>}</tbody></Tabla>
-      <div className="tscp-mensaje"><h4>Mensaje central propuesto</h4><blockquote>{texto(diagnostico.mensaje?.central)}</blockquote><p className="tscp-ayuda">Base estratégica para desarrollar las piezas con Marketing.</p>{diagnostico.mensaje?.apoyos?.length > 0 && <ul className="tscp-apoyos">{diagnostico.mensaje.apoyos.map((apoyo, indice) => <li key={indice}><strong>{texto(apoyo.texto)}</strong><span className="tscp-subtexto">{texto(apoyo.estado, 'Por validar')}</span><Fuentes fuentes={apoyo.fuentes} catalogo={diagnostico.fuentes} /></li>)}</ul>}</div>
-      {diagnostico.mensaje?.variantes?.length > 0 && <Tabla titulo="Variantes del mensaje por segmento"><thead><tr><th scope="col">Segmento</th><th scope="col">Enfoque del mensaje</th></tr></thead><tbody>{diagnostico.mensaje.variantes.map((variante, indice) => <tr key={indice}><th scope="row">{texto(variante.segmento)}</th><td>{texto(variante.mensaje)}</td></tr>)}</tbody></Tabla>}
-
-      {guia && <SugerenciasTscp sugerencias={guia.sugerencias} catalogo={diagnostico.fuentes} />}
-
-      {guia && <section className="tscp-guia" aria-label="Guía orientativa para Marketing"><h3>Guía orientativa para Marketing</h3><p>{guia.estado || 'Propuesta por confirmar con Marketing'}. El cronograma define tema, mensaje, día y hora de cada salida; las piezas finales quedan pendientes de producción y aprobación.</p><FrecuenciaTscp guia={guia} /><CalendarioTscp key={diagnostico.consultado} guia={guia} catalogo={diagnostico.fuentes} />
-        {guia.emails?.length > 0 && <details className="tscp-detalle"><summary>Email de apoyo · estructura por contacto</summary><p className="tscp-ayuda">Días relativos al primer contacto. Confirmar lista, responsable, condiciones y baja antes de redactar o enviar.</p><Tabla titulo="Estructura orientativa de seguimiento por email"><thead><tr><th scope="col">Día</th><th scope="col">Objetivo</th><th scope="col">Condición</th><th scope="col">Estructura</th></tr></thead><tbody>{guia.emails.map((email, indice) => <tr key={`${email.dia}-${indice}`}><th scope="row">{email.dia}</th><td>{texto(email.objetivo)}</td><td>{texto(email.condicion)}</td><td><Lista valores={email.estructura} /></td></tr>)}</tbody></Tabla></details>}
-        <h4>Pendientes del paso 2 · Marketing</h4><Lista valores={guia.pendientesPaso2} />
-      </section>}
-
-      <details className="tscp-detalle"><summary>Pendientes de validación y alcance de las fuentes</summary><h4>Por confirmar con el equipo</h4><Lista valores={diagnostico.pendientes} /><h4>Límites del diagnóstico</h4><Lista valores={diagnostico.limites} />{guia?.limites?.length > 0 && <><h4>Alcance de la guía</h4><Lista valores={guia.limites} /></>}</details>
+    {guia && vista === 'semana' && <SemanaTscp piezas={piezas} hoy={hoy} lunes={lunes} lunesActual={lunesActual} rango={semanas} redes={configPlan.redes} onLunes={valor => setLunes(valor)} onAbrir={setAbierta} onRedactar={p => redactar(p, {})} onRedactarTodas={redactarTodas} onDetener={() => { detener.current = true; }} lote={lote} redactando={redactando} onNueva={agregar} onRestaurarPieza={p => cambiar(p, { estado: p.texto.trim() ? 'borrador' : 'pendiente' })} onResultados={() => onVista('resultados')} />}
+    {guia && vista === 'calendario' && <CalendarioTscp guia={guia} piezas={piezas} hoy={hoy} onAbrir={setAbierta} />}
+    {guia && vista === 'resultados' && <ResultadosTscp piezas={piezas} hoy={hoy} onAbrir={setAbierta} onAplicar={h => setSeguimiento(s => aplicarHallazgo(s, piezas, h, hoy))} onProbar={() => setSeguimiento(s => probarHoras(s, piezas, hoy))} />}
+    {vista === 'estrategia' && <section className="pl-vista" aria-labelledby="titulo-estrategia">
+      <div className="pl-encabezado"><div><h1 id="titulo-estrategia">{T('Estrategia', 'Strategy')}</h1></div></div>
+      {contexto?.referencias?.length > 0 && <p className="pl-nota">{T(`Recibiste ${contexto.referencias.length} referencias de Fuentes:`, `You brought ${contexto.referencias.length} references from Sources:`)} {contexto.referencias.slice(0, 5).map((r, i) => <span key={r.url || i}>{i > 0 && ', '}{enlaceSeguro(r.url) ? <a href={enlaceSeguro(r.url)} target="_blank" rel="noopener noreferrer">{r.titulo || r.nombre || r.url}</a> : r.titulo}</span>)}</p>}
+      <ConfiguracionTscp {...{ configuracion, setConfiguracion, referentes, setReferentes, borradoresMetricas, setBorradoresMetricas, perfil, ocupado, leyendoManual, avisoManual, rango, cambiado, onConfigurar }} onEnviar={e => { e.preventDefault(); generar(); }} onManual={analizarManual} />
+      {guia && <EstrategiaTscp diagnostico={diagnostico} guia={guia} referentes={contextoDiagnostico.referentes || referentes} />}
+      <EquipoTscp equipo={equipo} onSincronizar={sincronizar} onDejar={dejarDeCompartir} onDescargar={() => descargar('json')} onRestaurar={restaurarCopia} />
+      {idioma === 'es' && guia && <button type="button" className="pl-enlace" onClick={() => descargar('markdown')}>Descargar la estrategia completa (Markdown)</button>}
     </section>}
-    <ConexionesApis />
-    <p className="tscp-ayuda tscp-guardado">La configuración y el diagnóstico se conservan en este navegador. Descarga una copia para compartir el trabajo con el equipo.</p>
-  </section>;
+
+    {pieza && <PiezaTscp pieza={pieza} hoy={hoy} fuentes={diagnostico?.fuentes} redactando={redactando === pieza.id} error={errorPieza[pieza.id]} avisoTexto={avisosTexto[pieza.id]} onCambiar={cambios => cambiar(pieza, cambios)} onRedactar={redactar} onEnlace={guardarEnlace} onCerrar={() => setAbierta(null)}
+      onSiguiente={(() => { const otra = piezas.find(p => p.estado === 'borrador' && p.id !== pieza.id && p.fecha <= sumarDias(lunesDe(pieza.fecha), 6) && p.fecha >= lunesDe(pieza.fecha)); return otra && (() => setAbierta(otra.id)); })()}
+      onRevisarMarca={texto => { setAbierta(null); onRevisarTexto(texto); }} />}
+  </div>;
 }
