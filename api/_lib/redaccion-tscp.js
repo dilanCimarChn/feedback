@@ -35,7 +35,7 @@ Idioma de todos los campos: ${d.idioma}. Si es inglés, usa inglés natural de E
 Qué ofrece TSCP: ${TSCP.oferta}
 Tono humano y directo: frases cortas, sin jerga, sin frases de relleno de marketing, sin empezar por «¿Sabías que…?», «In today's world» ni similares. Abre con una escena o situación concreta que el público reconozca (una tarde, un camión, un correo sin respuesta) y desarrolla SOLO el tema indicado, con un ejemplo. No enumeres los servicios de TSCP salvo que el tema trate de ellos. Cierra con una única invitación, integrada en una frase completa y equivalente a: ${d.pieza.accion || 'conversar en los comentarios'}. No añadas otra acción distinta.
 ${red}: ${EXTENSION[red]}. ${enlaceEnBio(red) ? 'Aquí los enlaces del texto no funcionan: di que el enlace está en la biografía.' : 'No escribas el enlace: el sistema lo añade después del texto.'}
-No afirmes gratuidad, precios, garantías, verificación, resultados, cifras, socios ni experiencias que no estén en los datos. Si hace falta un dato real (nombre de una organización, cifra, cita, fecha), escribe un hueco entre corchetes que diga qué falta, por ejemplo ${elegir(d.idioma, '[nombre de la organización]', '[organization name]')}. No pidas donaciones de dinero. No uses víctimas ni tragedias como gancho.
+No afirmes gratuidad, precios, garantías, verificación, resultados, cifras, socios ni experiencias que no estén en los datos. Si hace falta un dato real (nombre de una organización, cifra, cita, fecha), escribe un hueco entre corchetes que diga qué falta, por ejemplo ${elegir(d.idioma, '[nombre de la organización]', '[organization name]')}. No pongas huecos para ambientar: si no sabes la hora, el lugar o el producto, escribe la situación sin ese detalle. No pidas donaciones de dinero. No uses víctimas ni tragedias como gancho.
 ${d.pieza.pilar === CASOS ? 'Esta publicación cuenta un caso real: textoActual contiene todos los hechos conocidos. Mejora la redacción sin añadir ni suponer ningún otro dato, hora, cifra o cita.' : ''}
 ${d.logrados.length ? 'En «logrados» hay textos del equipo que respondieron bien: aprende de su tono y su forma de abrir, sin copiarlos.' : ''}
 ${d.ajuste || d.indicacion ? `Parte de textoActual y aplica este cambio: ${d.ajuste} ${d.indicacion ? 'Atiende también la petición del equipo en «indicacion», salvo que contradiga estas reglas.' : ''}` : ''}
@@ -52,7 +52,8 @@ export function revisarRespuesta(r, d) {
   const limpio = enTexto(r?.texto).replace(/https?:\/\/\S+/g, '').replace(/(?:\s*#[\p{L}\p{N}_]+)+\s*$/u, '').trim();
   if (limpio.length < 20) return null;
   const etiquetas = (Array.isArray(r.hashtags) ? r.hashtags : String(r.hashtags || '').split(/\s+/)).map(h => `#${String(h).replace(/[^\p{L}\p{N}_]/gu, '')}`).filter(h => h.length > 2 && h.length <= 60);
-  const visual = enTexto(r.visual).slice(0, 2000);
+  // Cada escena o lámina en su propia línea, para que se pueda producir sin releer un bloque.
+  const visual = enTexto(r.visual).replace(/\s+(?=(?:Scene|Slide|Screen|Escena|L[aá]mina|Pantalla)\s*\d)/gi, '\n').slice(0, 2000);
   return {
     texto: limpio.slice(0, LIMITE_TEXTO[d.pieza.red]), hashtags: [...new Map(etiquetas.map(h => [h.toLowerCase(), h])).values()].slice(0, 5), visual, textoAlternativo: enTexto(r.textoAlternativo).slice(0, 300),
     porCompletar: datosPorCompletar(limpio),
