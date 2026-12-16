@@ -1,9 +1,21 @@
-# Agente de Feedback
+# Planificador TSCP
 
-Agente para configurar campañas TSCP, comparar referentes y preparar una guía de trabajo con Google Gemini. La pantalla principal sigue los pasos 0 y 1 acordados con marketing y ofrece un cronograma orientativo sin copys finales. El workflow del paso 2 queda pendiente de sus aclaraciones. La aplicación no publica en redes ni envía correos.
+Herramienta para que el equipo de marketing de The Supply Chain Project decida qué publicar cada semana, redacte los textos con ayuda de Google Gemini, los apruebe y aprenda de sus resultados. Está en inglés y en español. La aplicación no publica en redes ni envía correos: prepara el texto, lo copia y abre la red para que lo publique una persona.
+
+## Una semana de trabajo
+
+1. **This week / Semana** indica el siguiente paso y muestra qué sale cada día. «Redactar» prepara el borrador de una publicación o de toda la semana.
+2. Una persona revisa el texto, lo ajusta y lo aprueba. No se puede aprobar mientras queden datos por completar.
+3. «Copiar y abrir» deja el texto en el portapapeles y abre la red. Después se marca como publicada.
+4. A los pocos días se anotan alcance e interacciones. Con tres publicaciones comparables por opción, **Results / Resultados** señala qué hora, red, formato o tema responde mejor y permite aplicarlo a las próximas.
 
 ## Funciones
 
+- **Plan inmediato:** con el público, las redes y la fecha de inicio se crea un cronograma utilizable al momento; las ideas tomadas de tendencias se incorporan cuando terminan de consultarse.
+- **Redacción por publicación:** texto adaptado a la red y al formato, hashtags, guion visual y texto alternativo, con ajustes rápidos, peticiones propias y opción de deshacer.
+- **Seguimiento:** cada publicación pasa por sin texto, borrador, aprobada y publicada. También se pueden añadir, mover u omitir publicaciones.
+- **Resultados y aprendizaje:** resumen semanal para copiar, comparación por hora, red, formato y tema, y prueba de dos horarios.
+- **Trabajo en equipo:** el plan se comparte con el código del equipo y se puede descargar o restaurar una copia.
 - **Marca:** propone colores, tipografías, tono e instrucciones a partir de ejemplos, una descripción o un manual PDF. El perfil queda editable y se puede exportar o importar como JSON.
 - **Revisión:** analiza copy e imágenes frente al perfil de marca y devuelve un puntaje y observaciones por severidad. Admite un post, un carrusel de hasta ocho láminas o una portada de Reel.
 - **Campaña y diagnóstico:** objetivo para ONGs, voluntarios o empresas, inicio, duración y canales. Reutiliza la marca y permite ajustar misión, vocabulario y lenguaje por plataforma dentro de opciones desplegables.
@@ -17,7 +29,7 @@ Agente para configurar campañas TSCP, comparar referentes y preparar una guía 
 
 | Guía | Contenido |
 | --- | --- |
-| [MARKETING.md](MARKETING.md) | Pasos 0 y 1, cronograma orientativo y pendientes de marketing |
+| [MARKETING.md](MARKETING.md) | Uso semanal, reglas de redacción, aprendizaje, diagnóstico y cronograma |
 | [REDES_SOCIALES.md](REDES_SOCIALES.md) | Alcance del radar y lectura de cuentas propias |
 | [CONFIGURAR_REDES.md](CONFIGURAR_REDES.md) | Variables, permisos y comprobación de conexiones |
 | [CALENDARIO_EQUIPO.md](CALENDARIO_EQUIPO.md) | Almacenamiento, acceso y colaboración |
@@ -53,13 +65,15 @@ Para desplegar en Vercel, configura las variables del entorno correspondiente y 
 
 ## Privacidad y almacenamiento
 
-El perfil de marca, las miniaturas, preferencias, métricas importadas y borradores se guardan en el navegador. La configuración, referentes y diagnóstico TSCP se conservan localmente y se pueden exportar para compartir. Los datos necesarios para analizar la marca, preparar el diagnóstico o revisar una pieza se envían a Gemini. Las campañas anteriores, referencias y hallazgos compartidos mantienen su almacenamiento privado; en desarrollo independiente puede utilizarse un archivo local.
+El perfil de marca, las miniaturas, preferencias, métricas importadas y borradores se guardan en el navegador. La configuración, el plan, los textos, los estados y los resultados TSCP se conservan localmente; solo pasan al servidor si el equipo activa el espacio compartido. Los datos necesarios para analizar la marca, preparar el diagnóstico, redactar una publicación o revisar una pieza se envían a Gemini. Las campañas anteriores, referencias y hallazgos compartidos mantienen su almacenamiento privado; en desarrollo independiente puede utilizarse un archivo local.
 
 Las páginas públicas `/privacidad` y `/eliminacion-de-datos` se compilan desde [privacidad.html](privacidad.html) y [eliminacion-de-datos.html](eliminacion-de-datos.html), con rutas definidas en [vercel.json](vercel.json). No necesitan JavaScript ni código de acceso. La segunda contiene instrucciones para solicitar la eliminación, no un callback automático de borrado. No hay borrado automático de campañas ni plazos de retención configurados. Mantén esas páginas al día cuando cambie el tratamiento de datos.
 
 ## Límites y comprobación
 
 La revisión visual estima colores y medidas; no mide píxeles de forma exacta. En Reels analiza una portada o captura, no el video completo. El manual PDF admite hasta 2 MiB y el middleware local limita las solicitudes a 4 MiB; el hosting puede imponer otros límites.
+
+Los resultados se anotan a mano y los hallazgos describen diferencias observadas en pocas publicaciones, no causas demostradas. «Revisar una pieza», «Fuentes» y la configuración de marca están solo en español.
 
 Los calendarios y horarios son propuestas. Las fuentes no garantizan visibilidad, crecimiento ni conversiones. X está excluida de las consultas; TikTok permanece pendiente en el radar. Consulta [REDES_SOCIALES.md](REDES_SOCIALES.md) antes de atribuir cobertura a una plataforma.
 
