@@ -61,6 +61,14 @@ test('las instrucciones cambian según la red, el ajuste y los textos que funcio
   assert.doesNotMatch(crearPrompt(normalizarPedido(entrada({ ajuste: 'desconocido' }))), /textoActual y aplica/);
 });
 
+test('el borrador recibe la tendencia y los hashtags sugeridos, con el máximo de cada red', () => {
+  const d = normalizarPedido(entrada({ pieza: { red: 'Facebook', formato: 'Post', tema: 'Nonprofit shipping' }, tendencia: { asunto: 'Logistics', ejemplo: 'Ejemplo del sector' }, hashtagsSugeridos: ['#SupplyChain'] }));
+  const prompt = crearPrompt(d);
+  assert.match(prompt, /Ejemplo del sector/); assert.match(prompt, /#SupplyChain/); assert.match(prompt, /nonprofit logistics/); assert.match(prompt, /no nombres a esa organización/);
+  assert.equal(revisarRespuesta({ ...buena, hashtags: ['#aa', '#bb', '#cc'] }, d).hashtags.length, 2);
+  assert.doesNotMatch(crearPrompt(normalizarPedido(entrada())), /En «tendencia» está/);
+});
+
 test('la ruta rechaza métodos y publicaciones no válidas antes de consultar la IA', async () => {
   const previa = process.env.GEMINI_API_KEY; process.env.GEMINI_API_KEY = 'prueba';
   const res = () => ({ status(c) { this.code = c; return this; }, json(d) { this.data = d; return this; }, setHeader() {} });
