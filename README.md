@@ -13,6 +13,7 @@ Herramienta para que el equipo de marketing de The Supply Chain Project decida q
 
 - **Plan inmediato:** con el público, las redes y la fecha de inicio se crea un cronograma utilizable al momento; las ideas tomadas de tendencias se incorporan cuando terminan de consultarse.
 - **Redacción por publicación:** texto adaptado a la red y al formato, hashtags, guion visual y texto alternativo, con ajustes rápidos, peticiones propias y opción de deshacer.
+- **Sugerencias de alcance:** cada publicación muestra qué publica el sector sobre su tema, hashtags para añadir con un clic y una revisión de la primera línea, las palabras de búsqueda y la cantidad de hashtags.
 - **Seguimiento:** cada publicación pasa por sin texto, borrador, aprobada y publicada. También se pueden añadir, mover u omitir publicaciones.
 - **Resultados y aprendizaje:** resumen semanal para copiar, comparación por hora, red, formato y tema, y prueba de dos horarios.
 - **Trabajo en equipo:** el plan se comparte con el código del equipo y se puede descargar o restaurar una copia.

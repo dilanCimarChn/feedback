@@ -15,6 +15,14 @@ La pantalla principal organiza el trabajo semanal del equipo. El diagnóstico y 
 
 **Casos de éxito.** Se entrega una plantilla con los datos que debe aportar el equipo. La IA solo interviene después, para mejorar la redacción de esos hechos.
 
+**Alcance.** «Para que la vea más gente» aparece en cada publicación y combina tres ayudas:
+
+- *Lo que publica el sector:* organizaciones que trataron el mismo tema en el último mes y un ejemplo con enlace. Si no hay coincidencia, no se muestra. El borrador lo usa como ángulo, sin copiarlo ni citar a esa organización.
+- *Hashtags:* salen de un catálogo propio por tema, público y fecha señalada (`src/lib/alcance-tscp.js`, editable por marketing). Se ordenan por sus usos de los últimos siete días en Mastodon, porque Instagram, LinkedIn, Facebook y TikTok no ofrecen ese dato sin permisos. Es una referencia, no una medición de esas redes.
+- *Revisión del texto:* primera línea visible en el móvil, palabras de búsqueda y cantidad de hashtags. Instagram admite cinco desde diciembre de 2025; los máximos de las demás redes y los caracteres visibles son criterios aproximados.
+
+Las tendencias se renuevan solas cada dos días al abrir la aplicación, sin cambiar los temas ni las horas del plan. Ninguna sugerencia garantiza más visualizaciones.
+
 **Aprendizaje.** Se comparan publicaciones con resultados anotados. Un hallazgo aparece con al menos tres publicaciones por opción y una diferencia del 15 %. «Probar dos horarios» alterna semanas durante ocho semanas. Son diferencias observadas en muestras pequeñas, no pruebas de causa.
 
 ## Paso 0 · Configuración
