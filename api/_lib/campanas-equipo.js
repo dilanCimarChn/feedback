@@ -3,6 +3,7 @@ import {prepararCampana,referenciaManual,idValido} from '../../src/lib/campanas.
 import {timingSafeEqual} from 'node:crypto';
 import {crearAlmacenLocal} from './almacen-local.js';
 import {prepararHallazgo} from '../../src/lib/radar.js';
+import {fusionarEspacio,prepararEspacio} from '../../src/lib/espacio-tscp.js';
 
 const RUTA='feedback/equipo-v1.json';
 export class ErrorCampana extends Error {constructor(message,status=400){super(message);this.status=status;}}
@@ -45,9 +46,9 @@ const local=crearAlmacenLocal();
 const almacenAutomatico={leer:()=> (almacenamientoLocal()?local:almacenBlob).leer(),escribir:(datos,etag)=>(almacenamientoLocal()?local:almacenBlob).escribir(datos,etag)};
 export function crearRepositorioCampanas(almacen=almacenAutomatico) {
   async function ejecutar(b) {
-    if(!['listar','abrir','guardar','referencia','hallazgo'].includes(b.accion))throw new ErrorCampana('Acción de campañas no válida.');
-    let plan,manual,hallazgo;
-    try {plan=b.accion==='guardar'?prepararCampana(b.plan):null;manual=b.accion==='referencia'?referenciaManual(b.referencia):null;hallazgo=b.accion==='hallazgo'?prepararHallazgo(b.hallazgo):null;}
+    if(!['listar','abrir','guardar','referencia','hallazgo','sincronizar'].includes(b.accion))throw new ErrorCampana('Acción de campañas no válida.');
+    let plan,manual,hallazgo,espacio;
+    try {plan=b.accion==='guardar'?prepararCampana(b.plan):null;manual=b.accion==='referencia'?referenciaManual(b.referencia):null;hallazgo=b.accion==='hallazgo'?prepararHallazgo(b.hallazgo):null;espacio=b.accion==='sincronizar'?prepararEspacio(b.espacio):null;}
     catch(e){throw new ErrorCampana(e.message);}
     if(plan&&(!Number.isInteger(b.revision)||b.revision<0))throw new ErrorCampana('Falta la versión de la campaña.');
     for(let intento=0;intento<3;intento++) {
@@ -61,7 +62,12 @@ export function crearRepositorioCampanas(almacen=almacenAutomatico) {
         const c=datos.campanas[b.id];if(!c)throw new ErrorCampana('La campaña no existe en el equipo.',404);return c;
       }
       let respuesta;
-      if(plan) {
+      if(espacio) {
+        // Cada persona envía su copia y recibe la unión; solo se escribe si aporta algo nuevo.
+        const unido=fusionarEspacio(datos.tscp,espacio);
+        if(JSON.stringify(unido)===JSON.stringify(datos.tscp))return {espacio:unido};
+        datos.tscp=unido;respuesta={espacio:unido};
+      } else if(plan) {
         const actual=datos.campanas[plan.id];
         if((actual?.revision||0)!==b.revision)throw new ErrorCampana('Otra persona actualizó esta campaña. Tus cambios se conservan aquí: guárdalos como copia o abre la versión del equipo.',409);
         if(!actual&&Object.keys(datos.campanas).length>=30)throw new ErrorCampana('El equipo alcanzó 30 campañas. Conserva una exportación y organiza las campañas antes de añadir otra.');
