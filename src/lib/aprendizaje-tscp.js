@@ -64,7 +64,9 @@ export function resumenSemanal(piezas, lunes, idioma) {
   } else if (t.publicadas) lineas.push(L('Resultados pendientes de registrar.', 'Results not recorded yet.'));
   if (proxima.length) {
     lineas.push('', L(`La próxima semana (${proxima.length}):`, `Next week (${proxima.length}):`));
-    for (const p of proxima) lineas.push(`- ${fechaCorta(p.fecha, idioma)}, ${p.red}: ${p.tema}`);
+    const temas = new Map();
+    for (const p of proxima) { const clave = `${fechaCorta(p.fecha, idioma)}: ${p.tema}`; temas.set(clave, [...(temas.get(clave) || []), p.red]); }
+    for (const [clave, redes] of temas) lineas.push(`- ${clave} (${[...new Set(redes)].join(', ')})`);
   }
   return lineas.join('\n');
 }
