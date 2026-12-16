@@ -38,5 +38,7 @@ test('el resumen semanal no completa datos que faltan', () => {
   assert.equal(totalesSemana(piezas, '2026-11-30').conDatos, 1);
   const en = resumenSemanal(piezas, '2026-11-30', 'en');
   assert.match(en, /Posts published: 2/); assert.match(en, /cover 1 of 2 posts/); assert.match(en, /Reach: 1,000/);
+  const proximas = ['Instagram', 'LinkedIn'].map((red, i) => medida(10 + i, '11:00', 0, { red, tema: 'Igual', fecha: '2026-12-08', estado: 'pendiente' }));
+  assert.match(resumenSemanal([...piezas, ...proximas], '2026-11-30', 'en'), /Next week \(2\):\n- Dec 8: Igual \(Instagram, LinkedIn\)$/);
   assert.match(resumenSemanal([piezas[1]], '2026-11-30', 'es'), /pendientes de registrar/);
 });
