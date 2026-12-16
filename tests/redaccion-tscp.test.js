@@ -12,6 +12,7 @@ test('limpia enlaces y hashtags del texto, y acepta campos con otra forma', () =
   assert.equal(r.texto, buena.texto);
   assert.deepEqual(r.hashtags, ['#nonprofits', '#Logistics']);
   assert.equal(r.visual, '1: Dock');
+  assert.equal(revisarRespuesta({ ...buena, visual: 'Scene 1: Dock. Scene 2: Truck.' }, d).visual, 'Scene 1: Dock.\nScene 2: Truck.');
   assert.equal(revisarRespuesta({ texto: '' }, d), null);
 });
 
