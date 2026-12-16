@@ -22,6 +22,13 @@ export const OBJETIVOS_TSCP_EN = {
   empresa: 'Introduce TSCP to companies interested in contributing resources, services or logistics capacity.'
 };
 export const DESTINOS_TSCP = ['reunion', 'informacion', 'registro', 'conocer'];
+const LENGUAJES_EN = {
+  LinkedIn: 'Professional and specific: purpose, collaboration and facts decision makers can check.',
+  Instagram: 'Warm and visual: one simple idea, a clear benefit and one action per post.',
+  Facebook: 'Neighborly and easy to follow: context, usefulness and participation, no jargon.',
+  TikTok: 'Direct and conversational: explain one idea clearly, without overpromising.'
+};
+const MISION_EN = 'Orchestrate the movement of surplus and underused resources to strengthen communities, reduce waste and create measurable impact.';
 const MISION = 'Orquestar el movimiento de recursos excedentes y subutilizados para fortalecer comunidades, reducir el desperdicio y crear impacto medible.';
 
 function texto(valor, maximo, nombre) {
@@ -39,11 +46,11 @@ export function crearConfiguracionTscp(perfil = {}, guardado = {}, hoy, idioma =
     objetivoTipo: 'ong', objetivo: elegir(idioma, OBJETIVOS_TSCP, OBJETIVOS_TSCP_EN).ong,
     inicio: hoy, cantidad: 3, unidad: 'meses', redes: [...REDES_TSCP],
     idioma, pais: 'US', zona: 'America/New_York',
-    mision: perfil.mision || MISION, vocabulario,
+    mision: perfil.mision || elegir(idioma, MISION, MISION_EN), vocabulario,
     manual: perfil.manual_marca || null, marcaConfirmada: false,
     enlaces: {},
     ...guardado,
-    lenguajes: { ...LENGUAJES_TSCP, ...(perfil.lenguajes || {}), ...(guardado.lenguajes || {}) }
+    lenguajes: { ...elegir(guardado.idioma || idioma, LENGUAJES_TSCP, LENGUAJES_EN), ...(perfil.lenguajes || {}), ...(guardado.lenguajes || {}) }
   };
 }
 
@@ -90,6 +97,8 @@ export function crearReferentesTscp() {
   })));
 }
 
+const CONDICION_EMAIL_EN = ['First contact', 'Only if there was no click or reply', 'Only if there was no reply; follow up on LinkedIn or Instagram', 'Only if no action was taken', 'Closing: register, monthly newsletter or unsubscribe; end the sequence'];
+
 export function crearGuiaTscp(configuracion, diagnostico = {}) {
   const config = validarConfiguracionTscp(configuracion);
   const segmentos = Array.isArray(diagnostico?.segmentos) ? diagnostico.segmentos : [];
@@ -119,12 +128,13 @@ export function crearGuiaTscp(configuracion, diagnostico = {}) {
   return {
     tipo: 'orientativo', estado: 'Propuesta por confirmar con marketing', inicio: config.inicio, fin: config.fin, zona: config.zona, idioma: config.idioma,
     frecuencia: Object.fromEntries(frecuencias.map(f => [f.canal, f.propuesta])), frecuencias,
-    criterioFrecuencia: 'Las cantidades por semana vienen de la sección 4.3 del flujo de marketing; no exige publicar todos los días. Los días y las horas salen de estudios publicados y se contrastan con cuentas comparables. Las horas son locales de la audiencia.',
+    criterioFrecuencia: elegir(config.idioma, 'Las cantidades por semana vienen de la sección 4.3 del flujo de marketing; no exige publicar todos los días. Los días y las horas salen de estudios publicados y se contrastan con cuentas comparables. Las horas son locales de la audiencia.',
+      'Weekly amounts come from section 4.3 of the marketing workflow; you don’t need to post every day. Days and times come from published studies, checked against similar accounts. Times are local to your audience.'),
     fuenteContraste: FUENTE_CONTRASTE,
     publicaciones, sugerencias,
-    emails: SECUENCIA_EMAIL.map(([dia, , condicion], i) => ({ dia, condicion,
-      objetivo: ['Reconocer el propósito del destinatario', 'Explicar un beneficio confirmado', 'Explicar la comunidad y colaboración', 'Proponer un próximo paso sencillo', 'Cerrar el ciclo y ofrecer preferencias'][i],
-      estructura: ['Identificar al destinatario y el contexto.', 'Usar únicamente información aprobada para este objetivo.', 'Proponer una acción y una opción de baja.'] })),
+    emails: SECUENCIA_EMAIL.map(([dia, , condicion], i) => ({ dia, condicion: elegir(config.idioma, condicion, CONDICION_EMAIL_EN[i]),
+      objetivo: elegir(config.idioma, ['Reconocer el propósito del destinatario', 'Explicar un beneficio confirmado', 'Explicar la comunidad y colaboración', 'Proponer un próximo paso sencillo', 'Cerrar el ciclo y ofrecer preferencias'], ['Acknowledge what the reader cares about', 'Explain one confirmed benefit', 'Explain the community and how people collaborate', 'Offer one easy next step', 'Close the loop and offer preferences'])[i],
+      estructura: elegir(config.idioma, ['Identificar al destinatario y el contexto.', 'Usar únicamente información aprobada para este objetivo.', 'Proponer una acción y una opción de baja.'], ['Identify the reader and the context.', 'Use only information approved for this purpose.', 'Offer one action and a way to unsubscribe.']) })),
     pendientesPaso2: [
       'Marketing debe confirmar cómo comienza el trabajo después de aprobar configuración y diagnóstico.',
       'Acordar casos de uso, objetivo esperado y qué debe incluir cada entrega.',
