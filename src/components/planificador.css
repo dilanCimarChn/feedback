@@ -51,3 +51,14 @@
 .pl-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 [data-red="LinkedIn"] { --red: #0a5aa8; } [data-red="Instagram"] { --red: #a8246e; } [data-red="Facebook"] { --red: #3d45b5; } [data-red="TikTok"] { --red: #0b6b68; }
 b[data-red] { color: var(--red); font-weight: 700; }
+
+/* Primera visita */
+.pl-inicio { display: grid; gap: 2rem; max-width: 640px; padding: 1.5rem 0; }
+.pl-inicio h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.12; text-wrap: balance; }
+.pl-inicio h1 + p { margin-top: .9rem; color: var(--text-secondary); font-size: 1.05rem; line-height: 1.6; }
+.pl-inicio form { display: grid; gap: 1.6rem; justify-items: start; }
+.pl-opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-opciones legend { margin-bottom: .55rem; font-size: .95rem; font-weight: 700; }
+.planificador .pl-opciones label { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; padding: .5rem .95rem; border: 1px solid var(--border-medium); border-radius: 6px; background: #fff; cursor: pointer; }
+.pl-opciones label:has(:checked) { border-color: var(--brand-navy); background: var(--brand-navy-soft); }
+.planificador :is([type="checkbox"], [type="radio"]) { flex: none; width: 17px; height: 17px; accent-color: var(--brand-navy); }
