@@ -8,6 +8,7 @@ import { useIdioma } from '../lib/useIdioma';
 import { OBJETIVOS_TSCP, OBJETIVOS_TSCP_EN, crearConfiguracionTscp, validarConfiguracionTscp, crearReferentesTscp, crearGuiaTscp, exportarGuiaTscp } from '../lib/agente-tscp';
 import { enlacePublico, enlacesTscp } from '../lib/tscp';
 import { combinar, hoyEn, lunesDe, nuevaPieza, sanearSeguimiento, sumarDias } from '../lib/seguimiento-tscp';
+import { sugerirHashtags, tendenciaDe } from '../lib/alcance-tscp';
 import { aplicarHallazgo, aprender, probarHoras } from '../lib/aprendizaje-tscp';
 import SemanaTscp from './SemanaTscp';
 import CalendarioTscp from './CalendarioTscp';
@@ -19,6 +20,8 @@ import EquipoTscp from './EquipoTscp';
 import PiezaTscp from './PiezaTscp';
 
 const CLAVE = 'agente-feedback:tscp:v2';
+const CLAVE_PULSO = 'agente-feedback:tscp-tendencias:v1', DIAS_PULSO = 2;
+const leerPulso = () => { try { const p = JSON.parse(localStorage.getItem(CLAVE_PULSO)); return Array.isArray(p?.temas) ? p : null; } catch { return null; } };
 
 function leerGuardado() {
   try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; }
@@ -130,6 +133,20 @@ export default function AgenteTscp({ vista, onVista, perfil = {}, comportamiento
     catch { return null; }
   }, [tienePlan, configPlan, diagnostico]);
   const piezas = useMemo(() => guia ? combinar(guia.publicaciones, seguimiento).map(p => /^https:/.test(p.url || '') ? p : { ...p, url: enlacesTscp(p.cta, p.red, p.id, configPlan.enlaces, configPlan.objetivoTipo === 'ong') }) : [], [guia, seguimiento, configPlan]);
+  // Las sugerencias usan la lectura más reciente; se renueva sola y no altera los temas ni las horas del plan.
+  const [pulso, setPulso] = useState(leerPulso);
+  const pedidoPulso = useRef(false);
+  const tendencias = [pulso, diagnostico?.tendencias].filter(t => t?.temas?.length).sort((a, b) => (b.consultado || '').localeCompare(a.consultado || ''))[0] || null;
+  useEffect(() => {
+    if (!configPlan || ocupado || pedidoPulso.current) return;
+    if (tendencias?.hashtagsActivos?.length && Date.now() - Date.parse(tendencias.consultado) < DIAS_PULSO * 86400000) return;
+    pedidoPulso.current = true;
+    llamarApi('/api/diagnostico-tscp', { accion: 'tendencias', configuracion: configPlan }).then(r => {
+      if (!Array.isArray(r?.temas) || !r.temas.length) return;
+      setPulso(r);
+      try { localStorage.setItem(CLAVE_PULSO, JSON.stringify(r)); } catch { /* Se volverá a consultar en otra visita. */ }
+    }).catch(() => { /* Se conservan las anteriores. */ });
+  }, [configPlan, ocupado, tendencias]);
   const lunesActual = lunesDe(hoy);
   const fechas = piezas.map(p => p.fecha), semanas = { primero: lunesDe(fechas[0] || hoy), ultimo: lunesDe(fechas.at(-1) || hoy) };
   const [lunesElegido, setLunes] = useState('');
@@ -224,7 +241,8 @@ export default function AgenteTscp({ vista, onVista, perfil = {}, comportamiento
 
   const pedirTexto = async (p, opciones = {}) => {
     const logrados = aprender(piezas).mejores.filter(x => x.red === p.red && x.id !== p.id && x.texto).map(x => x.texto.slice(0, 900));
-    const r = await llamarApi('/api/redactar-pieza', { configuracion: { idioma: configPlan.idioma, mision: configPlan.mision, vocabulario: configPlan.vocabulario, lenguajes: configPlan.lenguajes }, perfil: { tono: perfil.tono, emojis: perfil.emojis, palabras_prohibidas: perfil.palabras_prohibidas, hashtags: perfil.hashtags },
+    const tendencia = tendenciaDe(p, tendencias);
+    const r = await llamarApi('/api/redactar-pieza', { ...(tendencia ? { tendencia: { asunto: tendencia.nombre.en, ejemplo: tendencia.ejemplo?.texto } } : {}), hashtagsSugeridos: sugerirHashtags(p, { objetivoTipo: configPlan.objetivoTipo, tendencias }).map(h => h.hashtag), configuracion: { idioma: configPlan.idioma, mision: configPlan.mision, vocabulario: configPlan.vocabulario, lenguajes: configPlan.lenguajes }, perfil: { tono: perfil.tono, emojis: perfil.emojis, palabras_prohibidas: perfil.palabras_prohibidas, hashtags: perfil.hashtags },
       pieza: { red: p.red, formato: p.formato, tema: p.tema, mensaje: p.mensaje, pilar: p.pilar, proposito: p.proposito, segmento: p.segmento, cta: p.cta, estructura: p.estructura, efemeride: p.efemeride, nota: p.nota }, textoActual: p.texto, logrados, ...opciones });
     if (!r?.texto) throw new Error('incompleta');
     cambiar(p, { texto: r.texto, hashtags: r.hashtags || [], ...(r.visual ? { visual: r.visual } : {}), ...(r.textoAlternativo ? { textoAlternativo: r.textoAlternativo } : {}) });
@@ -299,7 +317,7 @@ export default function AgenteTscp({ vista, onVista, perfil = {}, comportamiento
       {idioma === 'es' && guia && <button type="button" className="pl-enlace" onClick={() => descargar('markdown')}>Descargar la estrategia completa (Markdown)</button>}
     </section>}
 
-    {pieza && <PiezaTscp pieza={pieza} hoy={hoy} fuentes={diagnostico?.fuentes} redactando={redactando === pieza.id} error={errorPieza[pieza.id]} avisoTexto={avisosTexto[pieza.id]} onCambiar={cambios => cambiar(pieza, cambios)} onRedactar={redactar} onEnlace={guardarEnlace} onCerrar={() => setAbierta(null)}
+    {pieza && <PiezaTscp pieza={pieza} hoy={hoy} fuentes={diagnostico?.fuentes} tendencias={tendencias} configuracion={configPlan} redactando={redactando === pieza.id} error={errorPieza[pieza.id]} avisoTexto={avisosTexto[pieza.id]} onCambiar={cambios => cambiar(pieza, cambios)} onRedactar={redactar} onEnlace={guardarEnlace} onCerrar={() => setAbierta(null)}
       onSiguiente={(() => { const otra = piezas.find(p => p.estado === 'borrador' && p.id !== pieza.id && p.fecha <= sumarDias(lunesDe(pieza.fecha), 6) && p.fecha >= lunesDe(pieza.fecha)); return otra && (() => setAbierta(otra.id)); })()}
       onRevisarMarca={texto => { setAbierta(null); onRevisarTexto(texto); }} />}
   </div>;

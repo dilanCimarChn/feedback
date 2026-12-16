@@ -123,6 +123,26 @@ html:has(.pl-pieza[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .pl-pieza details { border-top: 1px solid var(--border-subtle); font-size: .92rem; }
 .pl-pieza details > :not(summary) { margin: 0 0 .9rem; }
 .pl-pieza details :is(ul, ol) { padding-left: 1.2rem; }
+.pl-alcance { display: grid; gap: 1.1rem; padding: 1.1rem 1.2rem; border-radius: 8px; background: var(--brand-navy-soft); }
+.planificador .pl-alcance h3 { margin: 0; }
+.pl-alcance > div { display: grid; gap: .5rem; justify-items: start; min-width: 0; }
+.pl-alcance h4 { font-size: .9rem; font-weight: 700; }
+.pl-alcance p { font-size: .9rem; line-height: 1.5; }
+.pl-alcance .pl-tenue { font-size: .8rem; }
+.pl-alcance blockquote { display: grid; gap: .2rem; padding-left: .8rem; border-left: 3px solid #b8c7d8; font-size: .88rem; line-height: 1.5; overflow-wrap: anywhere; }
+.pl-alcance blockquote span { color: var(--text-secondary); font-size: .8rem; }
+.pl-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; }
+.pl-etiquetas button { display: grid; gap: .1rem; padding: .4rem .75rem; border: 1px solid var(--border-medium); border-radius: 6px; background: #fff; color: var(--text-primary); font: inherit; font-size: .86rem; text-align: left; cursor: pointer; }
+.pl-etiquetas button span { color: var(--text-secondary); font-size: .76rem; }
+.pl-etiquetas button[aria-pressed="true"] { border-color: var(--brand-navy); background: var(--brand-navy); color: #fff; }
+.pl-etiquetas button[aria-pressed="true"] span { color: #cbd6e2; }
+.pl-etiquetas button:disabled { opacity: .55; }
+.pl-puntos { display: grid; gap: .5rem; width: 100%; list-style: none; }
+.pl-puntos li { display: flex; align-items: center; gap: .6rem; }
+.pl-puntos li::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--status-success-text); }
+.pl-puntos li[data-ok="false"]::before { background: none; border: 2px solid var(--brand-accent); }
+.pl-puntos p { flex: 1; }
+.planificador .pl-puntos .pl-boton { min-height: 34px; padding: .25rem .7rem; font-size: .82rem; }
 .pl-resultados-pieza { display: grid; gap: .9rem; padding: 1.1rem 1.2rem; border-radius: 8px; background: var(--brand-navy-soft); }
 .pl-resultados-pieza p { color: var(--text-secondary); font-size: .9rem; }
 .pl-pieza footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: .9rem 1.6rem; border-top: 1px solid var(--border-subtle); }

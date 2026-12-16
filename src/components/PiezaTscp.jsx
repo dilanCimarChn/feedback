@@ -4,6 +4,7 @@ import { fechaLarga, horaLegible } from '../lib/idioma';
 import { datosPorCompletar, enlaceEnBio, fechaValida, LIMITE_TEXTO, textoParaPublicar } from '../lib/seguimiento-tscp';
 import { EstadoPieza } from './SemanaTscp';
 import { FORMATOS_RED } from './NuevaPieza';
+import AlcanceTscp from './AlcanceTscp';
 
 const ABRIR_RED = { LinkedIn: 'https://www.linkedin.com/feed/?shareActive=true', Instagram: 'https://www.instagram.com/', Facebook: 'https://www.facebook.com/', TikTok: 'https://www.tiktok.com/upload' };
 const DESTINO = { 'Book intro meeting': 'reunion', 'Request info': 'informacion', 'Register now': 'registro', 'Learn more': 'conocer' };
@@ -27,7 +28,7 @@ function Resultados({ pieza, onCambiar }) {
   </form>;
 }
 
-export default function PiezaTscp({ pieza, hoy, fuentes = [], redactando, error, avisoTexto, onCambiar, onRedactar, onEnlace, onCerrar, onSiguiente, onRevisarMarca }) {
+export default function PiezaTscp({ pieza, hoy, fuentes = [], tendencias, configuracion = {}, redactando, error, avisoTexto, onCambiar, onRedactar, onEnlace, onCerrar, onSiguiente, onRevisarMarca }) {
   const { idioma, T } = useIdioma();
   const dialogo = useRef(null);
   const [peticion, setPeticion] = useState(''), [aviso, setAviso] = useState(''), [enlace, setEnlace] = useState('');
@@ -43,7 +44,7 @@ export default function PiezaTscp({ pieza, hoy, fuentes = [], redactando, error,
     catch { setAviso(T('El navegador no permitió copiar. Selecciona el texto y cópialo.', 'The browser blocked copying. Select the text and copy it.')); return false; }
   };
   const guardarEnlace = e => { e.preventDefault(); if (onEnlace(DESTINO[pieza.cta], enlace)) setAviso(T('Enlace guardado para todo el plan', 'Link saved for the whole plan')); else setAviso(T('El enlace debe empezar con https://', 'The link must start with https://')); };
-  const referencias = (pieza.referencias || []).map(id => fuentes.find(f => f.id === id)).filter(f => esEnlace(f?.url));
+  const referencias = (pieza.fuentesTema || []).map(id => fuentes.find(f => f.id === id)).filter(f => esEnlace(f?.url));
 
   return <dialog ref={dialogo} className="pl-pieza" aria-labelledby="titulo-pieza" onCancel={e => { e.preventDefault(); onCerrar(); }} onMouseDown={e => { if (e.target === e.currentTarget) onCerrar(); }}>
     <div className="pl-pieza-cuerpo">
@@ -77,6 +78,8 @@ export default function PiezaTscp({ pieza, hoy, fuentes = [], redactando, error,
       {faltan.length > 0 && <div className="pl-aviso"><strong>{T('Completa estos datos en el texto para poder aprobar:', 'Fill these in to approve the post:')}</strong> {faltan.join(' ')}</div>}
 
       <label>{T('Hashtags', 'Hashtags')}<input key={`${pieza.id}-${(pieza.hashtags || []).join()}`} defaultValue={(pieza.hashtags || []).join(' ')} placeholder="#Nonprofits #SupplyChain" onBlur={e => { const lista = [...new Set(e.target.value.split(/[\s,]+/).map(h => `#${h.replace(/[^\p{L}\p{N}_]/gu, '')}`).filter(h => h.length > 1))].slice(0, 12); if (lista.join() !== (pieza.hashtags || []).join()) onCambiar({ hashtags: lista }); }} /></label>
+
+      {!publicada && <AlcanceTscp pieza={pieza} tendencias={tendencias} configuracion={configuracion} redactando={redactando} onHashtags={hashtags => onCambiar({ hashtags })} onRedactar={redactar} />}
 
       {pieza.visual && <section className="pl-visual"><h3>{['Reel', 'Video'].includes(pieza.formato) ? T('Guion', 'Script') : T('Imagen', 'Visual')}</h3><p>{pieza.visual}</p></section>}
 
