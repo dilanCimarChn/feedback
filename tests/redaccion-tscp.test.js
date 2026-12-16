@@ -40,14 +40,18 @@ test('señala los datos que solo el equipo puede completar', async () => {
   assert.deepEqual(r.porCompletar, ['[organization name]']);
 });
 
-test('un caso de éxito nunca se entrega con hechos imaginados', async () => {
-  const caso = entrada({ pieza: { red: 'Facebook', formato: 'Post', pilar: 'Success Stories', tema: 'A nonprofit shares its experience' } });
-  assert.match(crearPrompt(normalizarPedido(caso)), /no lo imagines/);
-  const r = await redactarPieza(caso, { gemini: async () => ({ ...buena, texto: '[name] got its shipment back on track within hours.' }) });
+test('un caso de éxito se entrega como plantilla hasta que el equipo aporta los hechos', async () => {
+  const caso = textoActual => entrada({ textoActual, pieza: { red: 'Facebook', formato: 'Post', pilar: 'Success Stories', tema: 'A nonprofit shares its experience' } });
+  let consultas = 0, prompt = '';
+  const gemini = async (_, partes) => { consultas++; prompt = partes[0].text; return buena; };
+  const r = await redactarPieza(caso(''), { gemini });
   assert.match(r.texto, /^\[Organization name\] needed/);
   assert.equal(r.porCompletar.length, 6);
-  const propia = await redactarPieza(caso, { gemini: async () => ({ ...buena, texto: '[name] needed [need]. With [partner], it moved.' }) });
-  assert.match(propia.texto, /^\[name\] needed/);
+  assert.equal((await redactarPieza(caso(r.texto), { gemini })).plantilla, true, 'con huecos pendientes no se consulta la IA');
+  assert.equal(consultas, 0);
+  await redactarPieza(caso('Harbor House needed two pallets moved by Friday.'), { gemini });
+  assert.equal(consultas, 1);
+  assert.match(prompt, /sin añadir ni suponer/);
 });
 
 test('las instrucciones cambian según la red, el ajuste y los textos que funcionaron', () => {

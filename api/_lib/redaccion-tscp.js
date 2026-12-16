@@ -10,8 +10,7 @@ const EXTENSION = { LinkedIn: '600 a 1.100 caracteres, en párrafos de una o dos
 const VISUAL = { Reel: 'guion de 15 a 30 segundos en 4 a 6 escenas: qué se ve y qué texto o voz lleva cada una', Video: 'guion de 20 a 40 segundos en 4 a 6 escenas: qué se ve y qué texto o voz lleva cada una', Carousel: 'texto de 5 a 7 láminas, una idea corta por lámina, y qué imagen acompaña', Story: 'hasta 3 pantallas, con el texto de cada una', Post: 'una sola imagen: qué muestra y el texto breve que lleva' };
 const AJUSTES = { corto: 'Acorta el texto a la mitad y conserva la idea y la acción.', cercano: 'Usa un tono más cercano y sencillo, como una persona hablando con otra.', apertura: 'Cambia por completo la primera línea por otra más concreta.', otro: 'Propón un enfoque distinto del texto actual.' };
 
-// Un caso real no se puede imaginar: si la IA no deja huecos para los hechos, se entrega esta plantilla.
-const HUECOS_CASO = 3;
+// Un caso real no se puede imaginar: se entrega esta plantilla y la IA solo pule el texto cuando el equipo ya aportó los hechos.
 const plantillaCaso = idioma => elegir(idioma,
   '[Nombre de la organización] necesitaba [qué necesitaba y para cuándo].\n\nCon [quién ayudó], se logró mover [qué se movió y a dónde].\n\nEl resultado: [resultado comprobado y su fuente].\n\n«[Cita autorizada de la organización]»',
   '[Organization name] needed [what they needed and by when].\n\nWith [who helped], they were able to move [what was moved and where].\n\nThe result: [confirmed result and its source].\n\n“[Approved quote from the organization]”');
@@ -36,8 +35,8 @@ Idioma de todos los campos: ${d.idioma}. Si es inglés, usa inglés natural de E
 Qué ofrece TSCP: ${TSCP.oferta}
 Tono humano y directo: frases cortas, sin jerga, sin frases de relleno de marketing, sin empezar por «¿Sabías que…?», «In today's world» ni similares. Abre con una escena o situación concreta que el público reconozca (una tarde, un camión, un correo sin respuesta) y desarrolla SOLO el tema indicado, con un ejemplo. No enumeres los servicios de TSCP salvo que el tema trate de ellos. Cierra con una única invitación, integrada en una frase completa y equivalente a: ${d.pieza.accion || 'conversar en los comentarios'}. No añadas otra acción distinta.
 ${red}: ${EXTENSION[red]}. ${enlaceEnBio(red) ? 'Aquí los enlaces del texto no funcionan: di que el enlace está en la biografía.' : 'No escribas el enlace: el sistema lo añade después del texto.'}
-No afirmes gratuidad, precios, garantías, verificación, resultados, cifras, socios ni experiencias que no estén en los datos. Si hace falta un dato real (nombre de una organización, cifra, cita, fecha), escribe un hueco entre corchetes que diga qué falta, por ejemplo [nombre de la organización], en el idioma indicado. No pidas donaciones de dinero. No uses víctimas ni tragedias como gancho.
-${d.pieza.pilar === CASOS ? `Esta publicación cuenta un caso real que tú no conoces: no lo imagines. Escribe la estructura de la historia y deja entre corchetes cada hecho (organización, necesidad, qué se movió, quién ayudó, resultado, cita). Incluye al menos ${HUECOS_CASO} huecos y ninguna situación inventada.` : ''}
+No afirmes gratuidad, precios, garantías, verificación, resultados, cifras, socios ni experiencias que no estén en los datos. Si hace falta un dato real (nombre de una organización, cifra, cita, fecha), escribe un hueco entre corchetes que diga qué falta, por ejemplo ${elegir(d.idioma, '[nombre de la organización]', '[organization name]')}. No pidas donaciones de dinero. No uses víctimas ni tragedias como gancho.
+${d.pieza.pilar === CASOS ? 'Esta publicación cuenta un caso real: textoActual contiene todos los hechos conocidos. Mejora la redacción sin añadir ni suponer ningún otro dato, hora, cifra o cita.' : ''}
 ${d.logrados.length ? 'En «logrados» hay textos del equipo que respondieron bien: aprende de su tono y su forma de abrir, sin copiarlos.' : ''}
 ${d.ajuste || d.indicacion ? `Parte de textoActual y aplica este cambio: ${d.ajuste} ${d.indicacion ? 'Atiende también la petición del equipo en «indicacion», salvo que contradiga estas reglas.' : ''}` : ''}
 Devuelve SOLO JSON: {"texto":"publicación sin hashtags ni enlace","hashtags":["de 2 a 5, con #, sobre el tema"],"visual":"${VISUAL[formato]}","textoAlternativo":"descripción de la imagen o del video para personas ciegas, hasta 200 caracteres"}
@@ -63,20 +62,20 @@ export function revisarRespuesta(r, d) {
 
 /** Redacta una publicación. Si afirma algo sin confirmar, lo intenta una vez más y, si persiste, lo señala. */
 export async function redactarPieza(entrada, { apiKey, gemini = consultarGemini } = {}) {
-  const pedido = normalizarPedido(entrada), prompt = crearPrompt(pedido), limite = Date.now() + 45000;
+  const pedido = normalizarPedido(entrada);
+  if (pedido.pieza.pilar === CASOS && (!pedido.textoActual || datosPorCompletar(pedido.textoActual).length)) {
+    const plantilla = plantillaCaso(pedido.idioma);
+    return { texto: plantilla, hashtags: [], visual: '', textoAlternativo: '', porCompletar: datosPorCompletar(plantilla), porConfirmar: [], plantilla: true };
+  }
+  const prompt = crearPrompt(pedido), limite = Date.now() + 45000;
   let mejor = null;
   for (let intento = 0; intento < 2 && (!intento || Date.now() < limite - 12000); intento++) {
     const aviso = mejor ? `\nEl intento anterior afirmó sin confirmar: ${mejor.porConfirmar.join(', ')}. Escríbelo sin esas afirmaciones.` : '';
     let respuesta;
     try { respuesta = revisarRespuesta(await gemini(apiKey, [{ text: prompt + aviso }], { tiempoRespuestaMs: Math.min(16000, limite - Date.now()), pensamientoRapido: true }), pedido); }
     catch (error) { if (mejor) break; if (!intento && [503, 504].includes(error.status)) continue; throw error; }
-    if (pedido.pieza.pilar === CASOS && respuesta && respuesta.porCompletar.length < HUECOS_CASO) continue;
     if (respuesta && (!mejor || respuesta.porConfirmar.length < mejor.porConfirmar.length)) mejor = respuesta;
     if (mejor && !mejor.porConfirmar.length) break;
-  }
-  if (!mejor && pedido.pieza.pilar === CASOS) {
-    const texto = plantillaCaso(pedido.idioma);
-    return { texto, hashtags: [], visual: '', textoAlternativo: '', porCompletar: datosPorCompletar(texto), porConfirmar: [] };
   }
   if (!mejor) throw new ErrorServicio('La propuesta llegó incompleta. Tu texto actual se conserva; vuelve a intentarlo.', 502, 3);
   return mejor;
