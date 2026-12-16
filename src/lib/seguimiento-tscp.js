@@ -108,12 +108,12 @@ export function sanearSeguimiento(entrada) {
   return salida;
 }
 
-/** Une dos copias: en cada publicación gana el cambio más reciente. El orden de los argumentos no altera el resultado. */
+/** Une dos copias: en cada publicación gana el cambio más reciente. El orden de los argumentos no altera el contenido; sin novedades devuelve la misma copia. */
 export function fusionarSeguimiento(a = {}, b = {}) {
-  const salida = { ...a };
+  let salida = a;
   for (const [id, s] of Object.entries(b)) {
     const previa = salida[id];
-    if (!previa || s.actualizado > previa.actualizado || (s.actualizado === previa.actualizado && JSON.stringify(s) > JSON.stringify(previa))) salida[id] = s;
+    if (!previa || s.actualizado > previa.actualizado || (s.actualizado === previa.actualizado && JSON.stringify(s) > JSON.stringify(previa))) salida = { ...salida, [id]: s };
   }
   return salida;
 }

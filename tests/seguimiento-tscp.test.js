@@ -92,6 +92,7 @@ test('unir dos copias da el mismo resultado en cualquier orden y conserva el úl
   assert.deepEqual(unida, fusionarSeguimiento(luis, ana));
   assert.equal(unida[a.id].texto, 'Corregido');
   assert.equal(unida[b.id].texto, 'De Luis');
+  assert.equal(fusionarSeguimiento(unida, ana), unida, 'sin novedades conserva la misma referencia y no vuelve a guardar');
 });
 
 test('una publicación propia entra en el calendario y se puede retirar', () => {
