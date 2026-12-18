@@ -7,7 +7,4 @@ dist-ssr
 .git
 .vercel
 *.local
-.agents
-.codex
 .aws
-.qa.local
